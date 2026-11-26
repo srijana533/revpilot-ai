@@ -43,6 +43,8 @@ dev = [
 revpilot-seed = "revpilot.data.seed:main"
 revpilot-train = "revpilot.ml.train:main"
 revpilot-bootstrap = "revpilot.bootstrap:main"
+revpilot-ingest = "revpilot.ingest.load:main"
+revpilot-ingest = "revpilot.ingest.load:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

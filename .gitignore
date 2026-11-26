@@ -18,8 +18,9 @@ htmlcov/
 .env
 .streamlit/secrets.toml
 
-# Local data and artifacts (regenerate with `revpilot-seed`)
+# Local data and artifacts (regenerate with `revpilot-seed` / `revpilot-ingest`)
 data/generated/
+data/raw/
 *.db
 artifacts/
 

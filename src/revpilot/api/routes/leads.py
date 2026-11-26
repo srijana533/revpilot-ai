@@ -116,7 +116,7 @@ def retrain(
     tables: FunnelTables = Depends(tables_dep), settings: Settings = Depends(settings_dep)
 ) -> ModelInfo:
     model = train(tables)
-    model.save(settings.lead_model_path)
+    model.save(settings.model_path("leads", "demo"))
     return model_info(model)
 
 

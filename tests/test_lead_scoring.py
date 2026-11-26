@@ -165,10 +165,12 @@ def test_model_info_and_retrain(scoring_client: TestClient, app, test_settings) 
     assert info["metrics"]["roc_auc"] > 0.7
     assert info["top_coefficients"]
 
-    app.dependency_overrides.pop(__import__("revpilot.api.deps", fromlist=["x"]).lead_model_dep)
+    from revpilot.api.deps import lead_model_dep
+
+    app.dependency_overrides.pop(lead_model_dep, None)
     response = scoring_client.post("/api/v1/leads/model/retrain")
     assert response.status_code == 200
-    assert test_settings.lead_model_path.exists()
+    assert test_settings.model_path("leads", "demo").exists()
     assert scoring_client.get("/api/v1/leads/open", params={"limit": 1}).status_code == 200
 
 

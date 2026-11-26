@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 
 from revpilot import __version__
 from revpilot.ai.client import AIError
-from revpilot.api.routes import ai, health, leads, metrics, overview, segmentation
+from revpilot.api.routes import ai, datasets, decisions, forecast, health, leads, marketing, metrics, overview, segmentation
 from revpilot.config import get_settings
 from revpilot.logging_config import configure_logging
 
@@ -60,7 +60,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
     app.include_router(health.router)
-    for module in (overview, segmentation, leads, metrics, ai):
+    for module in (overview, segmentation, leads, metrics, ai, datasets, marketing, decisions, forecast):
         app.include_router(module.router, prefix="/api/v1")
     return app
 

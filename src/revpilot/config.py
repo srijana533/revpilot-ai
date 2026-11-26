@@ -18,6 +18,14 @@ class Settings(BaseSettings):
     public_api_url: str | None = None  # how a browser reaches the API (for doc links)
     cors_origins: str = "http://localhost:8501"
 
+    # Data
+    raw_data_dir: Path = Path("data/raw")
+    # Download and load the Kaggle datasets on bootstrap; demo data is the fallback.
+    ingest_real_data: bool = True
+    # Optional: public Kaggle datasets download anonymously, but a token avoids limits.
+    kaggle_username: str | None = None
+    kaggle_key: SecretStr | None = None
+
     # Machine learning
     model_dir: Path = Path("artifacts")
     gross_margin: float = Field(default=0.80, gt=0, le=1)
@@ -51,9 +59,8 @@ class Settings(BaseSettings):
             return None
         return value
 
-    @property
-    def lead_model_path(self) -> Path:
-        return self.model_dir / "lead_scoring.joblib"
+    def model_path(self, module: str, dataset: str) -> Path:
+        return self.model_dir / f"{module}_{dataset}.joblib"
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -26,8 +26,11 @@ from revpilot.ai.schemas import (
     GTMStrategy,
     MarketResearchInput,
     MarketResearchReport,
+    MarketingAnalysisInput,
+    MarketingStrategyOutput,
     StrategyInput,
 )
+from revpilot.config import Settings
 from revpilot.db.models import AIReport
 
 logger = logging.getLogger(__name__)
@@ -158,3 +161,50 @@ def generate_strategy(
     result.warnings.extend(_check_strategy(result.data, request))
     title = request.product_description.split(".")[0][:120]
     return _store(session, "gtm_strategy", title, key, request, result), False
+
+
+MARKETING_STRATEGY_SYSTEM = """
+You are a data-driven marketing strategist. You have been given actual performance data from the user's business.
+Reference specific numbers from the data when making recommendations (e.g. "Your referral channel converts at X%").
+Label all forward-looking projections as estimates. Never invent historical performance figures.
+Distinguish clearly between "from your data" and "industry benchmark estimate".
+"""
+
+
+def generate_marketing_strategy(
+    session: Session,
+    client: LLMClient,
+    request: MarketingAnalysisInput,
+    channel_data: list[dict[str, Any]],
+    settings: Settings,
+) -> tuple[AIReport, bool]:
+    """Generate AI marketing strategy grounded in real channel data."""
+    key = cache_key("marketing_strategy", request, client.model)
+    if hit := _cached(session, key, settings.ai_cache_hours):
+        return hit, True
+
+    import json
+
+    channel_json = json.dumps(channel_data, indent=2, default=str)
+    prompt = f"""
+Dataset: {request.dataset}
+Product: {request.product_description}
+Target audience: {request.target_audience}
+Monthly budget: ${request.monthly_budget:,.0f}
+Goals: {request.goals}
+Time horizon: {request.time_horizon} days
+
+Actual channel performance data from the database (use these numbers in your recommendations):
+{channel_json}
+
+Generate a comprehensive marketing strategy. Reference the specific numbers above where relevant.
+Label every projected figure as an estimate.
+"""
+    result = client.generate(
+        system=MARKETING_STRATEGY_SYSTEM,
+        prompt=prompt,
+        schema=MarketingStrategyOutput,
+        use_search=False,
+    )
+    title = f"Marketing Strategy: {request.product_description[:80]}"
+    return _store(session, "marketing_strategy", title, key, request, result), False

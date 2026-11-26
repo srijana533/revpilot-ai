@@ -14,6 +14,7 @@ from revpilot.config import Settings, get_settings
 from revpilot.data.tables import FunnelTables, load_tables
 from revpilot.db.session import get_session
 from revpilot.ml.lead_scoring import LeadScoringModel
+from revpilot.ml.scoring import ScoringModel
 
 logger = logging.getLogger(__name__)
 
@@ -32,33 +33,42 @@ def tables_dep(session: Session = Depends(get_session)) -> FunnelTables:
 
 
 class ModelStore:
-    """Loads the model file once and reloads it when the file changes (e.g. retrain)."""
+    """Loads a model file once and reloads it when the file changes (e.g. after retrain)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._model: LeadScoringModel | None = None
-        self._loaded_mtime: float | None = None
+        self._cache: dict[Path, tuple[float, object]] = {}
 
-    def get(self, path: Path) -> LeadScoringModel:
+    def get(self, path: Path, *, not_found_hint: str = "Run `revpilot-train`.") -> object:
         if not path.exists():
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                "No lead scoring model has been trained yet. Run `revpilot-train` or use retrain.",
-            )
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, not_found_hint)
         mtime = path.stat().st_mtime
         with self._lock:
-            if self._model is None or mtime != self._loaded_mtime:
-                logger.info("Loading lead scoring model from %s", path)
-                self._model = LeadScoringModel.load(path)
-                self._loaded_mtime = mtime
-            return self._model
+            if path not in self._cache or self._cache[path][0] != mtime:
+                logger.info("Loading model from %s", path)
+                import joblib
+
+                self._cache[path] = (mtime, joblib.load(path))
+            return self._cache[path][1]
 
 
 model_store = ModelStore()
 
 
 def lead_model_dep(settings: Settings = Depends(settings_dep)) -> LeadScoringModel:
-    return model_store.get(settings.lead_model_path)
+    # Try the new generic model first (trained by services.models), fall back to old file.
+    new_path = settings.model_path("leads", "demo")
+    old_path = settings.model_dir / "lead_scoring.joblib"
+    path = new_path if new_path.exists() else old_path
+    model = model_store.get(
+        path,
+        not_found_hint=(
+            "No lead scoring model found. Run `revpilot-train` or use the retrain endpoint."
+        ),
+    )
+    if not isinstance(model, LeadScoringModel):
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Lead model file is not valid.")
+    return model
 
 
 def llm_client_dep(settings: Settings = Depends(settings_dep)) -> LLMClient:
