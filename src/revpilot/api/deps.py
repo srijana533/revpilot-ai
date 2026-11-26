@@ -1,0 +1,114 @@
+"""Shared FastAPI dependencies: data loading, model loading, AI client, rate limiting."""
+
+import logging
+import threading
+import time
+from collections import defaultdict, deque
+from pathlib import Path
+
+from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy.orm import Session
+
+from revpilot.ai.client import AINotConfiguredError, GeminiClient, LLMClient
+from revpilot.config import Settings, get_settings
+from revpilot.data.tables import FunnelTables, load_tables
+from revpilot.db.session import get_session
+from revpilot.ml.lead_scoring import LeadScoringModel
+
+logger = logging.getLogger(__name__)
+
+
+def settings_dep() -> Settings:
+    return get_settings()
+
+
+def tables_dep(session: Session = Depends(get_session)) -> FunnelTables:
+    tables = load_tables(session.connection())
+    if tables.leads.empty:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "No data loaded yet. Run `revpilot-seed` to load demo data."
+        )
+    return tables
+
+
+class ModelStore:
+    """Loads the model file once and reloads it when the file changes (e.g. retrain)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._model: LeadScoringModel | None = None
+        self._loaded_mtime: float | None = None
+
+    def get(self, path: Path) -> LeadScoringModel:
+        if not path.exists():
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "No lead scoring model has been trained yet. Run `revpilot-train` or use retrain.",
+            )
+        mtime = path.stat().st_mtime
+        with self._lock:
+            if self._model is None or mtime != self._loaded_mtime:
+                logger.info("Loading lead scoring model from %s", path)
+                self._model = LeadScoringModel.load(path)
+                self._loaded_mtime = mtime
+            return self._model
+
+
+model_store = ModelStore()
+
+
+def lead_model_dep(settings: Settings = Depends(settings_dep)) -> LeadScoringModel:
+    return model_store.get(settings.lead_model_path)
+
+
+def llm_client_dep(settings: Settings = Depends(settings_dep)) -> LLMClient:
+    if settings.gemini_api_key is None:
+        raise AINotConfiguredError(
+            "AI features need a Gemini API key. Set GEMINI_API_KEY and restart the API "
+            "(free key: https://aistudio.google.com/apikey)."
+        )
+    return GeminiClient(
+        api_key=settings.gemini_api_key.get_secret_value(),
+        model=settings.gemini_model,
+        timeout_seconds=settings.gemini_timeout_seconds,
+    )
+
+
+class RateLimiter:
+    """Sliding-window limit per client IP. In-memory, so it is per API process.
+
+    Protects the Gemini budget on a public demo. A multi-instance deployment would
+    move this to Redis or the API gateway.
+    """
+
+    def __init__(self, window_seconds: int = 3600) -> None:
+        self.window = window_seconds
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def check(self, key: str, limit: int) -> None:
+        now = time.monotonic()
+        with self._lock:
+            hits = self._hits[key]
+            while hits and now - hits[0] > self.window:
+                hits.popleft()
+            if len(hits) >= limit:
+                retry_after = int(self.window - (now - hits[0])) + 1
+                raise HTTPException(
+                    status.HTTP_429_TOO_MANY_REQUESTS,
+                    f"Rate limit reached ({limit} AI requests per hour). Try again later.",
+                    headers={"Retry-After": str(retry_after)},
+                )
+            hits.append(now)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+ai_rate_limiter = RateLimiter()
+
+
+def ai_rate_limit_dep(request: Request, settings: Settings = Depends(settings_dep)) -> None:
+    client = request.client.host if request.client else "unknown"
+    ai_rate_limiter.check(client, settings.ai_rate_limit_per_hour)

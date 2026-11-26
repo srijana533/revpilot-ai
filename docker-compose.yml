@@ -17,12 +17,17 @@ services:
 
   api:
     build: .
+    image: revpilot:local
     environment:
       DATABASE_URL: postgresql+psycopg://revpilot:revpilot@db:5432/revpilot
       CORS_ORIGINS: http://localhost:8501
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+      GEMINI_USE_SEARCH: ${GEMINI_USE_SEARCH:-true}
     ports:
       - "8000:8000"
+    volumes:
+      - artifacts:/app/artifacts
     depends_on:
       db:
         condition: service_healthy
@@ -30,13 +35,16 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 3s
-      retries: 10
+      retries: 12
+      start_period: 60s
 
   frontend:
-    build: .
+    image: revpilot:local
+    pull_policy: never
     command: ["streamlit", "run", "frontend/Home.py", "--server.address=0.0.0.0", "--server.port=8501"]
     environment:
       API_BASE_URL: http://api:8000
+      PUBLIC_API_URL: http://localhost:8000
     ports:
       - "8501:8501"
     depends_on:
@@ -45,3 +53,4 @@ services:
 
 volumes:
   pgdata:
+  artifacts:

@@ -1,0 +1,35 @@
+# Render Blueprint: two web services from the same Docker image.
+# Database: create a free Postgres on Neon (https://neon.tech) and paste its URL into
+# DATABASE_URL. See README "Deploy" for the full steps.
+services:
+  - type: web
+    name: revpilot-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-4-hydrogen
+      - key: CORS_ORIGINS
+        sync: false  # e.g. https://revpilot-app.onrender.com
+      - key: AI_RATE_LIMIT_PER_HOUR
+        value: "20"
+
+  - type: web
+    name: revpilot-app
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerCommand: sh -c "streamlit run frontend/Home.py --server.address=0.0.0.0 --server.port=${PORT:-8501}"
+    envVars:
+      - key: API_BASE_URL
+        sync: false  # e.g. https://revpilot-api.onrender.com
+      - key: PUBLIC_API_URL
+        sync: false  # same as API_BASE_URL

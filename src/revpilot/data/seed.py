@@ -14,7 +14,8 @@ from pathlib import Path
 from sqlalchemy import Engine, delete, func, select, text
 
 from revpilot.config import get_settings
-from revpilot.data.synthetic import SyntheticDataset, generate
+from revpilot.data.synthetic import generate
+from revpilot.data.tables import FunnelTables
 from revpilot.db.models import Base, Company
 from revpilot.db.session import get_engine
 from revpilot.logging_config import configure_logging
@@ -22,7 +23,7 @@ from revpilot.logging_config import configure_logging
 logger = logging.getLogger(__name__)
 
 
-def seed_database(engine: Engine, dataset: SyntheticDataset, reset: bool = False) -> None:
+def seed_database(engine: Engine, dataset: FunnelTables, reset: bool = False) -> None:
     tables = dataset.tables()
     with engine.begin() as conn:
         existing = conn.execute(select(func.count()).select_from(Company)).scalar_one()
@@ -53,7 +54,7 @@ def seed_database(engine: Engine, dataset: SyntheticDataset, reset: bool = False
                 )
 
 
-def export_csv(dataset: SyntheticDataset, directory: Path) -> None:
+def export_csv(dataset: FunnelTables, directory: Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for name, frame in dataset.tables().items():
         frame.to_csv(directory / f"{name}.csv", index=False)

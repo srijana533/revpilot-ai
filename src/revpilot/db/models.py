@@ -13,8 +13,10 @@ Types are kept portable (no Postgres-only types) so tests can run on SQLite.
 """
 
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -110,6 +112,29 @@ class Subscription(Base):
     __table_args__ = (
         CheckConstraint("mrr_usd >= 0", name="mrr_non_negative"),
         CheckConstraint("churned_on IS NULL OR churned_on >= started_on", name="churn_after_start"),
+    )
+
+
+class AIReport(Base):
+    """Every generated AI report, for history, caching and cost tracking."""
+
+    __tablename__ = "ai_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(30), index=True)  # market_research | gtm_strategy
+    title: Mapped[str] = mapped_column(String(200))
+    cache_key: Mapped[str] = mapped_column(String(64), index=True)  # sha256 of kind+input+model
+    input: Mapped[dict[str, Any]] = mapped_column(JSON)
+    output: Mapped[dict[str, Any]] = mapped_column(JSON)
+    sources: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list)
+    warnings: Mapped[list[str]] = mapped_column(JSON, default=list)
+    model: Mapped[str] = mapped_column(String(60))
+    grounded: Mapped[bool] = mapped_column(Boolean, default=False)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
     )
 
 

@@ -3,7 +3,8 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from revpilot.data.synthetic import CHANNELS, SyntheticDataset, generate
+from revpilot.data.synthetic import CHANNELS, generate
+from revpilot.data.tables import FunnelTables
 
 
 def test_same_seed_gives_identical_data() -> None:
@@ -19,7 +20,7 @@ def test_different_seeds_differ() -> None:
     assert not first.leads.equals(second.leads)
 
 
-def test_row_counts_and_keys(small_dataset: SyntheticDataset) -> None:
+def test_row_counts_and_keys(small_dataset: FunnelTables) -> None:
     ds = small_dataset
     assert len(ds.companies) == len(ds.leads) == 2_000
     assert ds.companies["id"].is_unique
@@ -29,7 +30,7 @@ def test_row_counts_and_keys(small_dataset: SyntheticDataset) -> None:
     assert len(ds.marketing_spend) == 12 * len(CHANNELS)
 
 
-def test_dates_are_consistent(small_dataset: SyntheticDataset) -> None:
+def test_dates_are_consistent(small_dataset: FunnelTables) -> None:
     ds = small_dataset
     end = date(2025, 12, 31)
     assert ds.leads["created_on"].max() <= end
@@ -44,24 +45,24 @@ def test_dates_are_consistent(small_dataset: SyntheticDataset) -> None:
     assert (churned["churned_on"] <= end).all()
 
 
-def test_conversion_rate_is_realistic(small_dataset: SyntheticDataset) -> None:
+def test_conversion_rate_is_realistic(small_dataset: FunnelTables) -> None:
     rate = small_dataset.leads["converted"].mean()
     assert 0.08 <= rate <= 0.30
 
 
-def test_engagement_signals_predict_conversion(small_dataset: SyntheticDataset) -> None:
+def test_engagement_signals_predict_conversion(small_dataset: FunnelTables) -> None:
     """The patterns later modules rely on must exist in the data."""
     leads = small_dataset.leads
     by_demo = leads.groupby("demo_requested")["converted"].mean()
     assert by_demo[True] > 2 * by_demo[False]
 
 
-def test_referral_beats_paid_social(small_dataset: SyntheticDataset) -> None:
+def test_referral_beats_paid_social(small_dataset: FunnelTables) -> None:
     rates = small_dataset.leads.groupby("channel")["converted"].mean()
     assert rates["Referral"] > rates["Paid Social"]
 
 
-def test_spend_is_non_negative(small_dataset: SyntheticDataset) -> None:
+def test_spend_is_non_negative(small_dataset: FunnelTables) -> None:
     assert (small_dataset.marketing_spend["spend_usd"] >= 0).all()
 
 

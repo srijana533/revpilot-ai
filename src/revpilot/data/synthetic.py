@@ -22,21 +22,27 @@ import numpy as np
 import pandas as pd
 from faker import Faker
 
+from revpilot.data.tables import FunnelTables
+
 
 @dataclass(frozen=True)
 class ChannelProfile:
     share: float  # fraction of all leads
-    cost_per_lead: float  # USD
+    cost_per_lead: float  # USD, fully loaded (media + content + SDR time)
     intent_shift: float  # how much more (or less) motivated these leads are
 
 
+# A "lead" here is a sales-qualified lead (SQL): contacts that passed initial
+# qualification, which is why lead-to-customer conversion is ~15% rather than ~2%.
+# Costs are tuned so LTV:CAC lands in the realistic 1-20x range and differs by channel:
+# events are expensive, referrals and SEO cheap.
 CHANNELS: dict[str, ChannelProfile] = {
-    "Paid Search": ChannelProfile(share=0.25, cost_per_lead=120, intent_shift=0.2),
-    "Paid Social": ChannelProfile(share=0.20, cost_per_lead=70, intent_shift=-0.4),
-    "Organic/SEO": ChannelProfile(share=0.20, cost_per_lead=35, intent_shift=0.0),
-    "Outbound": ChannelProfile(share=0.15, cost_per_lead=150, intent_shift=-0.2),
-    "Referral": ChannelProfile(share=0.08, cost_per_lead=40, intent_shift=0.8),
-    "Events": ChannelProfile(share=0.12, cost_per_lead=250, intent_shift=0.4),
+    "Paid Search": ChannelProfile(share=0.25, cost_per_lead=1_100, intent_shift=0.2),
+    "Paid Social": ChannelProfile(share=0.20, cost_per_lead=650, intent_shift=-0.4),
+    "Organic/SEO": ChannelProfile(share=0.20, cost_per_lead=500, intent_shift=0.0),
+    "Outbound": ChannelProfile(share=0.15, cost_per_lead=1_400, intent_shift=-0.2),
+    "Referral": ChannelProfile(share=0.08, cost_per_lead=500, intent_shift=0.8),
+    "Events": ChannelProfile(share=0.12, cost_per_lead=2_600, intent_shift=0.4),
 }
 
 
@@ -90,27 +96,10 @@ PLAN_MIX: dict[str, tuple[float, float, float]] = {
     "1000+": (0.00, 0.15, 0.85),
 }
 PLANS = ("Starter", "Growth", "Enterprise")
-PLAN_BASE_MRR = {"Starter": 249.0, "Growth": 1_200.0, "Enterprise": 6_000.0}
+PLAN_BASE_MRR = {"Starter": 199.0, "Growth": 900.0, "Enterprise": 4_500.0}
 PLAN_MONTHLY_CHURN = {"Starter": 0.045, "Growth": 0.022, "Enterprise": 0.010}
 
 DAYS_PER_MONTH = 30.44
-
-
-@dataclass(frozen=True)
-class SyntheticDataset:
-    companies: pd.DataFrame
-    leads: pd.DataFrame
-    subscriptions: pd.DataFrame
-    marketing_spend: pd.DataFrame
-
-    def tables(self) -> dict[str, pd.DataFrame]:
-        """Tables in foreign-key order (parents first)."""
-        return {
-            "companies": self.companies,
-            "leads": self.leads,
-            "subscriptions": self.subscriptions,
-            "marketing_spend": self.marketing_spend,
-        }
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
@@ -142,7 +131,7 @@ def generate(
     end_date: date = date(2025, 12, 31),
     seed: int = 42,
     monthly_growth: float = 0.04,
-) -> SyntheticDataset:
+) -> FunnelTables:
     """Generate one lead per company over `months` months ending on `end_date`."""
     if n_leads <= 0:
         raise ValueError("n_leads must be positive")
@@ -187,7 +176,7 @@ def generate(
         ]
     )
     # The last month is cut at end_date when end_date is mid-month.
-    created_on = np.minimum(created_on, end_date)
+    created_on = np.array([min(d, end_date) for d in created_on])
 
     channel_names = list(CHANNELS)
     channel = rng.choice(
@@ -301,4 +290,4 @@ def generate(
     marketing_spend = volume.drop(columns="leads")
     marketing_spend.insert(0, "id", np.arange(1, len(marketing_spend) + 1))
 
-    return SyntheticDataset(companies, leads, subscriptions, marketing_spend)
+    return FunnelTables(companies, leads, subscriptions, marketing_spend)

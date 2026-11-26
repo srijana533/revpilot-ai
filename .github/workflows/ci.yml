@@ -7,7 +7,7 @@ on:
 
 jobs:
   quality:
-    name: Lint, type-check and test
+    name: Lint, type-check and unit tests
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -22,10 +22,10 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
-      - run: pytest --cov=revpilot --cov-report=term-missing
+      - run: pytest --cov=revpilot --cov-report=term-missing --cov-fail-under=80
 
-  migrations:
-    name: Migrate and seed real Postgres
+  integration:
+    name: End-to-end on real Postgres
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -40,6 +40,7 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       DATABASE_URL: postgresql+psycopg://revpilot:revpilot@localhost:5432/revpilot
+      API_BASE_URL: http://localhost:8000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -50,8 +51,17 @@ jobs:
       - run: alembic upgrade head
       - name: Schema matches the models (no missing migration)
         run: alembic check
-      - run: revpilot-seed --leads 1000
-      - name: Downgrade cleanly
+      - name: Seed demo data and train the model
+        run: revpilot-bootstrap
+      - name: Start the API
+        run: |
+          uvicorn revpilot.api.main:app --port 8000 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 1; done
+      - name: API smoke test
+        run: python scripts/smoke_test.py
+      - name: UI smoke test (renders every page)
+        run: python scripts/ui_smoke_test.py
+      - name: Migrations downgrade cleanly
         run: alembic downgrade base
 
   docker:

@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from revpilot.data.seed import seed_database
-from revpilot.data.synthetic import SyntheticDataset
+from revpilot.data.tables import FunnelTables
 
 
 def test_health_reports_ok(client: TestClient) -> None:
@@ -22,7 +22,7 @@ def test_overview_on_empty_database(client: TestClient) -> None:
 
 
 def test_overview_matches_seeded_data(
-    client: TestClient, engine: Engine, small_dataset: SyntheticDataset
+    client: TestClient, engine: Engine, small_dataset: FunnelTables
 ) -> None:
     seed_database(engine, small_dataset)
     body = client.get("/api/v1/overview").json()

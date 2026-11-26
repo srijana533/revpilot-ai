@@ -2,66 +2,89 @@
 
 Run locally with:
     streamlit run frontend/Home.py
-
-Each module gets its own page under `frontend/pages/` as it is built.
 """
 
-import httpx
 import streamlit as st
 
-from revpilot.config import get_settings
-
-API_BASE_URL = get_settings().api_base_url.rstrip("/")
+from revpilot.ui.common import PUBLIC_API_URL, APIError, cached_get, money, pct, show_error
 
 st.set_page_config(page_title="RevPilot AI", page_icon="🧭", layout="wide")
 
-
-@st.cache_data(ttl=30, show_spinner=False)
-def fetch(path: str) -> dict | None:
-    try:
-        response = httpx.get(f"{API_BASE_URL}{path}", timeout=5)
-        response.raise_for_status()
-        return response.json()
-    except httpx.HTTPError:
-        return None
-
-
 st.title("🧭 RevPilot AI")
-st.caption("AI-powered go-to-market and revenue intelligence for SaaS teams.")
+st.markdown(
+    "#### AI-powered go-to-market and revenue intelligence for SaaS teams\n"
+    "Find who to sell to, which leads to call first, what customers cost to acquire, "
+    "and which channels pay back."
+)
 
-health = fetch("/health")
-if health is None:
-    st.error(f"Cannot reach the API at {API_BASE_URL}. Is the backend running?")
-    st.stop()
-if health["database"] != "ok":
-    st.warning("The API is up but the database is unavailable.")
-    st.stop()
-
-overview = fetch("/api/v1/overview")
-if not overview or overview["leads"] == 0:
-    st.info("The database is empty. Load sample data with `revpilot-seed`.")
+try:
+    health = cached_get("/health")
+    overview = cached_get("/api/v1/overview")
+    ai = cached_get("/api/v1/ai/status")
+except APIError as exc:
+    show_error(exc)
     st.stop()
 
-st.subheader("Dataset overview")
+if overview["leads"] == 0:
+    st.info("The database is empty. Load demo data with `revpilot-seed` (or `revpilot-bootstrap`).")
+    st.stop()
+
 cols = st.columns(5)
 cols[0].metric("Companies", f"{overview['companies']:,}")
 cols[1].metric("Leads", f"{overview['leads']:,}")
-cols[2].metric("Converted", f"{overview['converted_leads']:,}")
-cols[3].metric("Active subscriptions", f"{overview['active_subscriptions']:,}")
-cols[4].metric("Marketing spend", f"${overview['total_marketing_spend_usd']:,.0f}")
-st.caption(f"Lead history: {overview['first_lead_on']} to {overview['last_lead_on']}")
+cols[2].metric("Lead conversion", pct(overview["converted_leads"] / overview["leads"]))
+cols[3].metric("Active customers", f"{overview['active_subscriptions']:,}")
+cols[4].metric("Marketing spend", money(overview["total_marketing_spend_usd"]))
+st.caption(
+    f"Demo dataset: a simulated B2B SaaS funnel from {overview['first_lead_on']} to "
+    f"{overview['last_lead_on']}. API v{health['version']} · AI: "
+    + (f"`{ai['model']}`" if ai["configured"] else "not configured (set GEMINI_API_KEY)")
+)
 
-st.subheader("Modules")
+st.divider()
 modules = [
-    ("AI Market Research", "Competitors, pricing and positioning, with cited sources.", "Phase 5"),
-    ("Customer Segmentation", "Group customers by value, engagement and fit.", "Phase 2"),
-    ("Lead Scoring", "Score every lead 0-100 and explain why.", "Phase 3"),
-    ("GTM Dashboard", "CAC, LTV, conversion, churn, growth and ROI by channel.", "Phase 4"),
     (
+        "pages/1_Market_Research.py",
+        "🔎",
+        "AI Market Research",
+        "Enter a product and get competitors, pricing, positioning, target industries and segments, "
+        "researched live with cited sources.",
+    ),
+    (
+        "pages/2_Customer_Segmentation.py",
+        "👥",
+        "Customer Segmentation",
+        "Upload a customer list and get named segments (high-value, at-risk, likely to convert...) "
+        "with a recommended action for each.",
+    ),
+    (
+        "pages/3_Lead_Scoring.py",
+        "🎯",
+        "Lead Scoring",
+        "A trained model scores every lead 0-100 and explains each score so sales knows who to call first.",
+    ),
+    (
+        "pages/4_GTM_Dashboard.py",
+        "📊",
+        "GTM Dashboard",
+        "CAC, LTV, LTV:CAC, conversion, churn, revenue growth and ROI, overall and per channel.",
+    ),
+    (
+        "pages/5_GTM_Strategy.py",
+        "🚀",
         "GTM Strategy Generator",
-        "Persona, pricing, channels, outreach and a 30-day plan.",
-        "Phase 6",
+        "Persona, positioning, pricing, channel budget, outreach templates and a 30-day roadmap, "
+        "informed by your own channel data.",
     ),
 ]
-for name, description, phase in modules:
-    st.markdown(f"**{name}**: {description} _(coming in {phase})_")
+grid = st.columns(3)
+for i, (page, icon, name, text) in enumerate(modules):
+    with grid[i % 3].container(border=True, height=190):
+        st.markdown(f"### {icon} {name}")
+        st.caption(text)
+        st.page_link(page, label=f"Open {name}", icon="➡️")
+
+with grid[2].container(border=True, height=190):
+    st.markdown("### 🔌 API")
+    st.caption("Every feature is a documented REST endpoint, ready to plug into a CRM.")
+    st.link_button("OpenAPI docs", f"{PUBLIC_API_URL}/docs")
