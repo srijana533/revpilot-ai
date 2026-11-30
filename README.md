@@ -60,6 +60,7 @@ Each dataset's notes are shown on every page that uses it.
 
 | Page | What it does |
 | --- | --- |
+| 🏁 Growth Goal Planner | "I have ₹5 lakh and want 500 new customers in 3 months: can I, and how?" Enter a budget, a customer target and a deadline (plus, optionally, your conversion rate, revenue per customer, sales cycle and costs per lead). Get a feasibility verdict, leads needed, max affordable cost per lead and CAC, a channel split, weekly targets, conservative/realistic/optimistic scenarios, the budget needed, levers to close the gap, a 30/60/90-day roadmap, risks and every assumption. Plan in INR, USD, BRL or five other currencies with an editable FX rate. Instant: no AI call. Hands the goal to the AI Marketing Strategy and the AI Analyst. |
 | ⚡ Action Centre | Ranked actions across models: customers worth a retention offer (with the play most likely to work and the expected net value), leads to call now, channels to grow or cut. |
 | 🎯 Budget Optimizer & What-if | Enter a monthly budget and get the channel split with projected leads, conversions (with 90% range), CAC and value, compared with your current mix. What-if planner for budget, conversion, churn and ARPA changes. Revenue forecast with a backtest. |
 | 🚀 AI Marketing Strategy | A full marketing plan: channel strategy, positioning, messaging by segment, content ideas, campaigns, acquisition, conversion and retention improvements, competitor opportunities (web-grounded when competitors are given) and a 30/60/90-day execution plan. Exports to PDF and Markdown. |
@@ -87,6 +88,20 @@ lead. Channels are ranked by the *pessimistic* end of their 90% conversion inter
 channels don't win on luck. Each channel is capped at 2x its historical monthly spend (its proven
 scale) and 50% of the budget, then filled best-first. Money beyond proven scale is flagged. When no
 channel pays back at the current assumptions, the result says so instead of pretending.
+
+**Growth Goal Planner.** Uses the same channel eligibility and greedy allocation as the optimizer,
+ranked by customers per unit of spend (or customer value). Leads convert after the sales cycle
+(average days to convert in the data, or yours), so leads are only bought until a sales cycle
+before the deadline. Proven scale is 2x each channel's historical weekly lead volume. Your
+conversion rate and revenue per customer, when given, rescale every channel so the mix matches them.
+Scenarios move conversion and cost per lead by ±20% (editable), and "budget needed" is the smallest
+budget whose split reaches the target (bisection). Verdicts: *feasible* when the conservative case
+hits the target within proven scale, *at risk* when only the realistic case does or it needs
+unproven volume, *not feasible* otherwise.
+
+**Currencies.** Datasets keep their own currency (Olist BRL, X Education INR, Telco and demo USD).
+Planning in another currency converts with a reference rate (ECB, dated) that you can edit; converted
+values are labelled as assumptions, never as historical figures.
 
 **Unit economics.** Monthly churn is measured: an account is lost after 3 months with no revenue,
 and months too recent to confirm are excluded. LTV = monthly value per account (ARPA x take rate or
@@ -137,7 +152,7 @@ flowchart LR
 | Layer | Location |
 | --- | --- |
 | Ingest | `src/revpilot/ingest/` (Kaggle download, per-dataset cleaning, canonical builders) |
-| Services | `src/revpilot/services/` (analytics, assumptions, decisions, forecast, models) |
+| Services | `src/revpilot/services/` (analytics, assumptions, currency, decisions, forecast, models, planner) |
 | Models | `src/revpilot/ml/` (generic explainable scoring, segmentation, legacy demo model) |
 | AI | `src/revpilot/ai/` (Gemini client with tool calling, marketing plan, analyst, research) |
 | API | `src/revpilot/api/` (FastAPI routes, OpenAPI docs at `/docs`) |
@@ -191,6 +206,8 @@ https://aistudio.google.com/apikey; everything else works without one.
 | PUT / DELETE | `/api/v1/datasets/{key}/assumptions` | Change (range-validated) or reset assumptions |
 | GET | `/api/v1/metrics/overview?dataset=` | Revenue, accounts, churn, segments (+ Olist operations) |
 | GET | `/api/v1/marketing/performance?dataset=` | Channel economics with per-field provenance |
+| POST | `/api/v1/planner/goal` | Growth goal feasibility, split, weekly targets, scenarios, roadmap |
+| GET | `/api/v1/currency/rates?base=` | Supported planning currencies and reference FX rates |
 | POST | `/api/v1/decisions/budget` | Optimized budget split with projections |
 | POST | `/api/v1/decisions/what-if` | Scenario vs current trajectory |
 | GET | `/api/v1/decisions/actions` | Ranked retention and lead actions |

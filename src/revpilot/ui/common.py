@@ -88,7 +88,16 @@ def require_data() -> None:
         st.stop()
 
 
-CURRENCY_SYMBOL = {"USD": "$", "BRL": "R$", "INR": "₹", "EUR": "€", "GBP": "£"}
+CURRENCY_SYMBOL = {
+    "USD": "$",
+    "BRL": "R$",
+    "INR": "₹",
+    "EUR": "€",
+    "GBP": "£",
+    "AUD": "A$",
+    "CAD": "C$",
+    "SGD": "S$",
+}
 
 
 def money(value: float | None, digits: int = 0, currency: str = "USD") -> str:
@@ -97,6 +106,10 @@ def money(value: float | None, digits: int = 0, currency: str = "USD") -> str:
     symbol = CURRENCY_SYMBOL.get(currency, currency + " ")
     sign = "-" if value < 0 else ""
     value = abs(value)
+    if currency == "INR" and value >= 100_000:  # Indian units: lakh and crore
+        if value >= 10_000_000:
+            return f"{sign}{symbol}{value / 10_000_000:,.2f} Cr"
+        return f"{sign}{symbol}{value / 100_000:,.2f} L"
     if value >= 1_000_000:
         return f"{sign}{symbol}{value / 1_000_000:,.2f}M"
     if value >= 100_000:
@@ -116,6 +129,7 @@ def ratio(value: float | None) -> str:
 
 PROVENANCE = {
     "actual": ("🟢", "Actual", "Counted directly from the dataset"),
+    "input": ("✏️", "Your input", "Entered by you"),
     "recorded": ("🟢", "Recorded", "Recorded in the dataset"),
     "assumption": ("🟡", "Assumption", "An editable assumption, not in the data"),
     "estimate": ("🟠", "Estimate", "Calculated from actual data and assumptions"),
@@ -141,8 +155,14 @@ def metric(
     """st.metric with a provenance icon in the label and its meaning in the tooltip."""
     icon, name, meaning = PROVENANCE.get(kind, ("⚪", kind, ""))
     tip = f"{name}: {meaning}." + (f" {help_text}" if help_text else "")
+    # Deltas here are context ("plan: 40"), not changes, so no colour and no arrow.
     column.metric(
-        f"{icon} {label}", value, delta=delta, help=tip, delta_color="off" if delta else "normal"
+        f"{icon} {label}",
+        value,
+        delta=delta,
+        help=tip,
+        delta_color="off" if delta else "normal",
+        delta_arrow="off" if delta else "auto",
     )
 
 

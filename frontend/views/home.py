@@ -114,6 +114,15 @@ with cards[2].container(border=True):
         st.caption("Load with `revpilot-ingest xeducation`.")
 
 st.markdown("### Decide")
+with st.container(border=True):
+    left, right = st.columns([4, 1])
+    left.markdown(
+        '**🏁 Growth Goal Planner** · _"I have ₹5 lakh and want 500 new customers in 3 months. '
+        'Can I, and how?"_  \nFeasibility verdict, leads needed, channel split, weekly targets, '
+        "scenarios and a 30/60/90-day roadmap, in any planning currency."
+    )
+    with right:
+        st.page_link("views/goal_planner.py", label="Plan a goal", icon="➡️")
 d = st.columns(4)
 for col, page, icon, title, text in (
     (d[0], "views/action_centre.py", "⚡", "Action Centre", "Who to call, who to save, and how."),

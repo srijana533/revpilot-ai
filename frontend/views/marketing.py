@@ -83,6 +83,27 @@ if not status["configured"]:
         "https://aistudio.google.com/apikey). You can still preview the facts and the optimized budget below."
     )
 
+# A goal handed over from the Growth Goal Planner, if it was for this dataset.
+goal_handoff = st.session_state.get("mkt_goal")
+if goal_handoff and goal_handoff["dataset"] != ds["key"]:
+    goal_handoff = None
+if goal_handoff:
+    gl = goal_handoff["goal"]
+    with st.container(border=True):
+        left, right = st.columns([5, 1])
+        left.markdown(
+            f"🏁 **Growth goal from the planner:** {gl['target_customers']:,} customers in "
+            f"{gl['horizon_weeks']} weeks with {money(gl['total_budget'], currency=gl['currency'])}. "
+            f"{goal_handoff['headline']}  \nThe plan will be built around this goal and its weekly "
+            f"targets. Monthly budget below: {money(goal_handoff['monthly_budget'], currency=cur)} "
+            f"({badge('projection')} the goal budget spread over the lead-generation weeks"
+            + (", converted to " + cur + ")" if gl["currency"] != cur else ")")
+            + "."
+        )
+        if right.button("Remove goal"):
+            st.session_state.pop("mkt_goal", None)
+            st.rerun()
+
 with st.form("mkt_form"):
     product = st.text_area(
         "Product or business",
@@ -92,7 +113,10 @@ with st.form("mkt_form"):
     a, b = st.columns(2)
     audience = a.text_input("Target audience", placeholder="e.g. Small retailers with 1-20 staff")
     budget = b.number_input(
-        f"Monthly marketing budget ({cur})", min_value=100.0, value=30_000.0, step=1_000.0
+        f"Monthly marketing budget ({cur})",
+        min_value=100.0,
+        value=float(goal_handoff["monthly_budget"]) if goal_handoff else 30_000.0,
+        step=1_000.0,
     )
     competitors = st.text_input(
         "Competitors (comma-separated, optional)",
@@ -115,6 +139,7 @@ payload = {
     "monthly_budget": budget,
     "competitors": [x.strip() for x in competitors.split(",") if x.strip()],
     "goals": goals,
+    "growth_goal": goal_handoff["goal"] if goal_handoff else None,
 }
 if (preview or generate) and (len(product.strip()) < 20 or len(audience.strip()) < 3):
     st.error("Describe the product (20+ characters) and the target audience first.")
@@ -233,6 +258,23 @@ if report:
     st.write(plan["executive_summary"])
     for f in plan["key_findings"]:
         st.markdown(f"- {f['finding']} {cite(f['evidence'])}", unsafe_allow_html=True)
+
+    if out.get("goal"):
+        gs = out["goal"]
+        scen = {s["scenario"]: s for s in gs["scenarios"]}
+        with st.container(border=True):
+            st.markdown(f"🏁 **Growth goal** · {badge('projection')} · {gs['verdict']['headline']}")
+            gc = st.columns(4)
+            gcur = gs["currency"]
+            gc[0].metric("Leads needed", f"{gs['goal_math']['required_leads']:,.0f}")
+            gc[1].metric("Customers (realistic)", f"{scen['realistic']['customers']:,.0f}")
+            gc[2].metric(
+                "Budget needed (realistic)",
+                money(scen["realistic"]["budget_needed"], currency=gcur),
+            )
+            gc[3].metric(
+                "Max cost per lead", money(gs["goal_math"]["max_affordable_cpl"], currency=gcur)
+            )
 
     allocation_section(out["allocation"])
 

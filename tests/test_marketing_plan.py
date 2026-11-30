@@ -57,7 +57,7 @@ def test_check_plan_flags_bad_output() -> None:
     facts = Facts()
     facts.add("Channel 'paid_search' converts at 20.0%.", "actual", "test", 0.2)
     plan = marketing_plan(channel="billboards", evidence=["F1", "F99"])
-    plan.executive_summary = "This will deliver a 340% ROI and 20.0% conversion."
+    plan.executive_summary = "This will deliver a 340% ROI and 20.0% conversion in 2027."
     plan.execution_plan = plan.execution_plan[:2]
     checks = check_plan(plan, facts, {"paid_search"})
     assert checks["unknown_evidence_ids"] == ["F99"]
@@ -65,6 +65,7 @@ def test_check_plan_flags_bad_output() -> None:
     assert checks["unknown_channels"] == ["billboards"]  # TikTok is a 'test' channel, so allowed
     assert checks["missing_phases"] == ["Days 61-90"]
     assert "340%" in checks["untraceable_figures"] and "20.0%" not in checks["untraceable_figures"]
+    assert "2027" not in checks["untraceable_figures"]  # years aren't performance claims
     assert len(checks["warnings"]) == 4
 
 

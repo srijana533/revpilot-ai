@@ -13,6 +13,8 @@ from revpilot.api.deps import ai_rate_limit_dep, engine_dep, llm_client_dep
 router = APIRouter(prefix="/analyst", tags=["ai analyst"])
 
 EXAMPLES = [
+    "I have ₹5 lakh and want 500 new customers in 3 months. Is that feasible, and how should "
+    "I split the budget?",
     "Which Olist channel brings the most seller revenue per lead?",
     "How should I split BRL 30,000 a month across Olist channels, and what would it deliver?",
     "What happens to demo revenue over 12 months if churn drops by 20%?",

@@ -16,6 +16,7 @@ pages = {
         st.Page("views/home.py", title="Home", icon="🧭", default=True),
     ],
     "Decide": [
+        st.Page("views/goal_planner.py", title="Growth Goal Planner", icon="🏁"),
         st.Page("views/action_centre.py", title="Action Centre", icon="⚡"),
         st.Page("views/budget.py", title="Budget Optimizer & What-if", icon="🎯"),
         st.Page("views/marketing.py", title="AI Marketing Strategy", icon="🚀"),

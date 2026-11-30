@@ -10,7 +10,12 @@ from sqlalchemy.orm import Session
 
 from revpilot.ai.client import LLMClient
 from revpilot.ai.export import marketing_blocks, to_markdown, to_pdf
-from revpilot.ai.marketing import MarketingPlanRequest, build_evidence, generate_marketing_plan
+from revpilot.ai.marketing import (
+    MarketingPlanRequest,
+    build_evidence,
+    generate_marketing_plan,
+    goal_plan,
+)
 from revpilot.api.deps import ai_rate_limit_dep, engine_dep, llm_client_dep, settings_dep
 from revpilot.config import Settings
 from revpilot.db.models import AIReport
@@ -41,7 +46,8 @@ def performance(
 @router.post("/evidence")
 def evidence(request: MarketingPlanRequest, engine: Engine = Depends(engine_dep)) -> dict[str, Any]:
     """The facts and allocation the AI would receive (no AI call); useful for review."""
-    facts, plan, notes = build_evidence(engine, request.dataset, request.monthly_budget)
+    goal = goal_plan(engine, request.dataset, request.growth_goal) if request.growth_goal else None
+    facts, plan, notes = build_evidence(engine, request.dataset, request.monthly_budget, goal)
     return {"facts": facts.items, "allocation": plan, "data_notes": notes}
 
 

@@ -137,6 +137,34 @@ def decision_checks(client: httpx.Client) -> list[tuple[str, Callable[[], Any]]]
                 lambda b: all(r["p10"] <= r["p50"] <= r["p90"] for r in b["forecast"]),
             ),
         ),
+        (
+            f"growth goal planner ({funnel}, planned in INR)",
+            lambda: _expect(
+                client.post(
+                    "/api/v1/planner/goal",
+                    json={
+                        "dataset": funnel,
+                        "budget": 500_000,
+                        "target_customers": 50,
+                        "horizon_weeks": 13,
+                        "currency": "INR",
+                    },
+                ),
+                lambda b: (
+                    b["verdict"]["status"] in {"feasible", "stretch", "not_feasible"}
+                    and b["fx"]["planning_currency"] == "INR"
+                    and len(b["scenarios"]) == 3
+                    and abs(sum(c["budget"] for c in b["channels"]) - 500_000) < 0.01
+                ),
+            ),
+        ),
+        (
+            "currency rates",
+            lambda: _expect(
+                client.get("/api/v1/currency/rates", params={"base": "INR"}),
+                lambda b: len(b["currencies"]) >= 3,
+            ),
+        ),
         ("action centre", lambda: client.get("/api/v1/decisions/actions").raise_for_status()),
         (
             "marketing evidence (no AI call)",

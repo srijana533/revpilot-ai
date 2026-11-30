@@ -126,24 +126,13 @@ def _sum_projection(rows: list[dict[str, Any]], budget: float) -> dict[str, Any]
     return totals
 
 
-def budget_optimizer(
-    engine: Engine,
-    dataset: str,
-    monthly_budget: float,
-    *,
-    max_share: float = DEFAULT_MAX_SHARE,
-    scale_limit: float = DEFAULT_SCALE_LIMIT,
-    exclude: list[str] | None = None,
-) -> dict[str, Any]:
-    if monthly_budget <= 0:
-        raise AnalyticsError("Budget must be positive")
-    econ = channel_economics(engine, dataset)
-    # Undated data (X Education) has no monthly volumes, so proven scale can't be measured.
-    dated = econ["window"] is not None
-    months = econ["window"]["months"] if dated else 1
+def eligible_channels(
+    econ: dict[str, Any], exclude: list[str] | None = None
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """Channels budget can be directed to, and the others with the reason they're left out."""
     excluded_by_user = set(exclude or [])
-
-    eligible, excluded = [], []
+    eligible: list[dict[str, Any]] = []
+    excluded: list[dict[str, str]] = []
     for c in econ["channels"]:
         reason = None
         if c["channel"] in excluded_by_user:
@@ -162,6 +151,25 @@ def budget_optimizer(
             excluded.append({"channel": c["channel"], "reason": reason})
         else:
             eligible.append(c)
+    return eligible, excluded
+
+
+def budget_optimizer(
+    engine: Engine,
+    dataset: str,
+    monthly_budget: float,
+    *,
+    max_share: float = DEFAULT_MAX_SHARE,
+    scale_limit: float = DEFAULT_SCALE_LIMIT,
+    exclude: list[str] | None = None,
+) -> dict[str, Any]:
+    if monthly_budget <= 0:
+        raise AnalyticsError("Budget must be positive")
+    econ = channel_economics(engine, dataset)
+    # Undated data (X Education) has no monthly volumes, so proven scale can't be measured.
+    dated = econ["window"] is not None
+    months = econ["window"]["months"] if dated else 1
+    eligible, excluded = eligible_channels(econ, exclude)
     if not eligible:
         raise AnalyticsError("No channel has enough data to optimise a budget")
 

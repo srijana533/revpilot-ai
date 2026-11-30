@@ -25,6 +25,7 @@ from revpilot.api.routes import (
     marketing,
     metrics,
     overview,
+    planner,
     scoring,
     segmentation,
 )
@@ -92,6 +93,7 @@ def create_app() -> FastAPI:
         datasets,
         marketing,
         decisions,
+        planner,
         forecast,
         scoring,
         analyst,
