@@ -12,6 +12,4 @@ export OPENBLAS_NUM_THREADS=${OPENBLAS_NUM_THREADS:-1}
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-1}
 
 envsubst '${PORT}' < /app/nginx.conf.template > /tmp/revpilot-nginx.conf
-alembic upgrade head
-revpilot-bootstrap
 exec supervisord -c /etc/supervisor/conf.d/revpilot.conf
