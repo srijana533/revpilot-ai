@@ -88,12 +88,20 @@ def require_data() -> None:
         st.stop()
 
 
-def money(value: float | None, digits: int = 0) -> str:
+CURRENCY_SYMBOL = {"USD": "$", "BRL": "R$", "INR": "₹", "EUR": "€", "GBP": "£"}
+
+
+def money(value: float | None, digits: int = 0, currency: str = "USD") -> str:
     if value is None:
         return "n/a"
-    if abs(value) >= 1_000_000:
-        return f"${value / 1_000_000:,.2f}M"
-    return f"${value:,.{digits}f}"
+    symbol = CURRENCY_SYMBOL.get(currency, currency + " ")
+    sign = "-" if value < 0 else ""
+    value = abs(value)
+    if value >= 1_000_000:
+        return f"{sign}{symbol}{value / 1_000_000:,.2f}M"
+    if value >= 100_000:
+        return f"{sign}{symbol}{value / 1_000:,.0f}k"
+    return f"{sign}{symbol}{value:,.{digits}f}"
 
 
 def pct(value: float | None, digits: int = 1) -> str:
@@ -102,3 +110,123 @@ def pct(value: float | None, digits: int = 1) -> str:
 
 def ratio(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.1f}x"
+
+
+# --- Provenance labelling --------------------------------------------------------
+
+PROVENANCE = {
+    "actual": ("🟢", "Actual", "Counted directly from the dataset"),
+    "recorded": ("🟢", "Recorded", "Recorded in the dataset"),
+    "assumption": ("🟡", "Assumption", "An editable assumption, not in the data"),
+    "estimate": ("🟠", "Estimate", "Calculated from actual data and assumptions"),
+    "projection": ("🔵", "Projection", "Forward-looking, calculated by RevPilot"),
+    "model": ("🟣", "Model", "Predicted by a machine-learning model"),
+    "ai": ("🤖", "AI suggestion", "Written by AI, not backed by a data point"),
+}
+
+
+def badge(kind: str) -> str:
+    icon, label, _ = PROVENANCE.get(kind, ("⚪", kind, ""))
+    return f"{icon} {label}"
+
+
+def metric(
+    column: Any,
+    label: str,
+    value: str,
+    kind: str,
+    help_text: str | None = None,
+    delta: str | None = None,
+) -> None:
+    """st.metric with a provenance icon in the label and its meaning in the tooltip."""
+    icon, name, meaning = PROVENANCE.get(kind, ("⚪", kind, ""))
+    tip = f"{name}: {meaning}." + (f" {help_text}" if help_text else "")
+    column.metric(
+        f"{icon} {label}", value, delta=delta, help=tip, delta_color="off" if delta else "normal"
+    )
+
+
+def legend() -> None:
+    st.caption(
+        "  ·  ".join(
+            f"{icon} **{label}**: {meaning.lower()}"
+            for icon, label, meaning in (
+                PROVENANCE[k]
+                for k in ("actual", "assumption", "estimate", "projection", "model", "ai")
+            )
+        )
+    )
+
+
+# --- Datasets ----------------------------------------------------------------------
+
+
+def datasets(module: str | None = None) -> list[dict[str, Any]]:
+    try:
+        rows = cached_get("/api/v1/datasets")
+    except APIError as exc:
+        show_error(exc)
+        st.stop()
+    return [d for d in rows if module is None or module in d["modules"]]
+
+
+def dataset_picker(
+    module: str | None, key: str, allow: tuple[str, ...] | None = None, sidebar: bool = True
+) -> dict[str, Any]:
+    """Select box of loaded datasets (for a module and/or an allow-list), real data first."""
+    options = [d for d in datasets(module) if allow is None or d["key"] in allow]
+    if not options:
+        st.warning(
+            "No dataset for this module is loaded yet. Run `revpilot-ingest` (or "
+            "`revpilot-bootstrap`) and refresh."
+        )
+        st.stop()
+    labels = {
+        d["key"]: f"{d['title']} · {'Real data' if d['kind'] == 'real' else 'Synthetic demo'}"
+        for d in options
+    }
+    container = st.sidebar if sidebar else st
+    chosen = container.selectbox("Dataset", list(labels), format_func=lambda k: labels[k], key=key)
+    return next(d for d in options if d["key"] == chosen)
+
+
+def data_banner(dataset: dict[str, Any]) -> None:
+    """Where the numbers come from, and what to watch out for."""
+    period = dataset.get("periods") or {}
+    span = ""
+    if period.get("revenue"):
+        span = f" · Revenue {period['revenue'][0][:7]} to {period['revenue'][1][:7]}"
+    elif period.get("funnel"):
+        span = f" · Leads {period['funnel'][0][:7]} to {period['funnel'][1][:7]}"
+    if dataset["kind"] == "real":
+        source = f"[source]({dataset['source_url']})" if dataset.get("source_url") else ""
+        head = f"📊 **Real data:** {dataset['title']} ({dataset['currency']}){span} · {source} · {dataset['license']}"
+    else:
+        head = f"🧪 **Synthetic demo data** ({dataset['currency']}){span}: simulated, not real business results."
+    with st.expander(head, expanded=False):
+        st.write(dataset.get("description", ""))
+        for note in dataset.get("quality_notes", []):
+            st.markdown(f"- {note}")
+
+
+def header(title: str, icon: str, caption: str) -> None:
+    st.title(f"{icon} {title}")
+    st.caption(caption)
+
+
+STYLE = """
+<style>
+[data-testid="stMetric"] { background: #f7f8fc; border: 1px solid #e6e8f0; border-radius: 10px; padding: 10px 14px; }
+[data-testid="stMetricLabel"] p { font-size: 0.85rem; }
+div[data-testid="stExpander"] details { border-radius: 10px; }
+.rp-card { border: 1px solid #e6e8f0; border-radius: 12px; padding: 14px 16px; background: #fff; margin-bottom: 8px; }
+.rp-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; margin-right: 4px; }
+.rp-data { background: #e7f6ec; color: #17663a; }
+.rp-ai { background: #eef0ff; color: #3b3fb6; }
+.rp-warn { background: #fff4e0; color: #8a5300; }
+</style>
+"""
+
+
+def apply_style() -> None:
+    st.markdown(STYLE, unsafe_allow_html=True)

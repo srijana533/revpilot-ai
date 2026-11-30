@@ -88,7 +88,11 @@ XEDUCATION = DatasetInfo(
     source_url="https://www.kaggle.com/datasets/amritachatterjee09/lead-scoring-dataset",
     license="Not specified by uploader (public Kaggle dataset)",
     currency="INR",
-    kaggle=(KaggleSource("amritachatterjee09/lead-scoring-dataset", "xeducation", ("Lead Scoring.csv",)),),
+    kaggle=(
+        KaggleSource(
+            "amritachatterjee09/lead-scoring-dataset", "xeducation", ("Lead Scoring.csv",)
+        ),
+    ),
     labels={"lead": "lead", "leads": "leads", "conversion": "enrolment"},
 )
 

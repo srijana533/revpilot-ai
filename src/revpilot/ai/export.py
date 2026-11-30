@@ -189,6 +189,141 @@ def strategy_blocks(strategy: GTMStrategy, meta: dict[str, Any]) -> list[Block]:
     return blocks + _footer(meta)
 
 
+def _cite(evidence: list[str]) -> str:
+    return f" [from your data: {', '.join(evidence)}]" if evidence else " [AI suggestion]"
+
+
+def marketing_blocks(output: dict[str, Any], meta: dict[str, Any]) -> list[Block]:
+    """Marketing plan: data-backed allocation first, then the AI-written strategy."""
+    plan, alloc, cur = output["plan"], output["allocation"], output["currency"]
+    kind = "synthetic demo data" if output.get("dataset_kind") == "synthetic" else "real data"
+    blocks = [
+        Block("h1", f"Marketing strategy: {meta.get('title', '')}"),
+        Block(
+            "p",
+            f"Based on the '{output['dataset']}' dataset ({kind}). Budget split and projections "
+            "are calculated by RevPilot's optimizer; strategy text is AI-generated. Items marked "
+            "[from your data] cite the facts listed at the end.",
+        ),
+        Block("h2", "Executive summary"),
+        Block("p", plan["executive_summary"]),
+        Block("h2", "Key findings"),
+        Block("ul", items=[f["finding"] + _cite(f["evidence"]) for f in plan["key_findings"]]),
+        Block(
+            "h2", f"Recommended monthly budget: {cur} {alloc['monthly_budget']:,.0f} (projection)"
+        ),
+        Block(
+            "table",
+            header=["Channel", "Budget", "Share", "Projected leads", "Projected conversions"],
+            rows=[
+                [
+                    c["channel"],
+                    f"{cur} {c['budget']:,.0f}",
+                    f"{c['share']:.0%}",
+                    f"{c['projection']['leads']:,.0f}",
+                    f"{c['projection']['conversions']:.1f} "
+                    f"({c['projection']['conversions_low']:.1f}-{c['projection']['conversions_high']:.1f})",
+                ]
+                for c in alloc["channels"]
+                if c["budget"] > 0
+            ],
+        ),
+    ]
+    if alloc.get("warnings"):
+        blocks.append(Block("ul", items=alloc["warnings"]))
+    blocks += [
+        Block("h2", "Channel strategy"),
+        Block(
+            "table",
+            header=["Channel", "Role", "Rationale", "KPIs"],
+            rows=[
+                [
+                    c["channel"],
+                    c["role"],
+                    c["rationale"] + _cite(c["evidence"]),
+                    "; ".join(c["kpis"]),
+                ]
+                for c in plan["channel_strategies"]
+            ],
+        ),
+        Block("h2", "Positioning and messaging"),
+        Block("p", plan["positioning"]["positioning_statement"]),
+        Block("p", f"Core message: {plan['positioning']['core_message']}"),
+        Block(
+            "ul",
+            items=[
+                f"{m['segment']}: {m['message']}" for m in plan["positioning"]["audience_messages"]
+            ],
+        ),
+        Block("h2", "Content ideas"),
+        Block(
+            "table",
+            header=["Title", "Format", "Stage", "Channel"],
+            rows=[
+                [i["title"], i["format"], i["funnel_stage"], i["channel"]]
+                for i in plan["content_ideas"]
+            ],
+        ),
+        Block("h2", "Campaigns"),
+    ]
+    for c in plan["campaigns"]:
+        blocks += [
+            Block("h3", f"{c['name']} ({c['channel']}, {c['duration_days']} days)"),
+            Block("p", f"{c['objective']} Audience: {c['audience']}.{_cite(c['evidence'])}"),
+            Block("ul", items=c["tactics"] + [f"Measure: {m}" for m in c["success_metrics"]]),
+        ]
+    for title, key in (
+        ("Customer acquisition", "acquisition_strategies"),
+        ("Improving conversion", "conversion_improvements"),
+        ("Improving retention", "retention_improvements"),
+    ):
+        blocks += [
+            Block("h2", title),
+            Block(
+                "ul",
+                items=[
+                    f"{r['action']} ({r['effort']} effort): {r['rationale']}{_cite(r['evidence'])}"
+                    for r in plan[key]
+                ],
+            ),
+        ]
+    if plan["competitor_insights"]:
+        blocks += [
+            Block("h2", "Competitors and opportunities"),
+            Block(
+                "table",
+                header=["Competitor", "Observation", "Opportunity"],
+                rows=[
+                    [c["competitor"], c["observation"], c["opportunity"]]
+                    for c in plan["competitor_insights"]
+                ],
+            ),
+        ]
+    blocks.append(Block("h2", "30/60/90-day execution plan"))
+    for phase in plan["execution_plan"]:
+        blocks += [
+            Block("h3", f"{phase['phase']}: {phase['goal']}"),
+            Block(
+                "table",
+                header=["Week", "Task", "Owner", "Deliverable"],
+                rows=[
+                    [str(t["week"]), t["task"], t["owner"], t["deliverable"]]
+                    for t in phase["tasks"]
+                ],
+            ),
+            Block("p", "Milestone KPIs: " + "; ".join(phase["milestone_kpis"])),
+        ]
+    blocks += [
+        Block("h2", "Risks"),
+        Block("ul", items=plan["risks"]),
+        Block("h2", "Facts used (computed by RevPilot)"),
+        Block("ul", items=[f"{f['id']} [{f['kind']}] {f['text']}" for f in output["facts"]]),
+    ]
+    if output.get("data_notes"):
+        blocks += [Block("h2", "Data notes"), Block("ul", items=output["data_notes"])]
+    return blocks + _footer(meta)
+
+
 # --- Markdown ------------------------------------------------------------------
 
 

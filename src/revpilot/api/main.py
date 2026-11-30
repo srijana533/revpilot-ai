@@ -14,9 +14,24 @@ from fastapi.responses import JSONResponse
 
 from revpilot import __version__
 from revpilot.ai.client import AIError
-from revpilot.api.routes import ai, datasets, decisions, forecast, health, leads, marketing, metrics, overview, segmentation
+from revpilot.api.routes import (
+    ai,
+    analyst,
+    datasets,
+    decisions,
+    forecast,
+    health,
+    leads,
+    marketing,
+    metrics,
+    overview,
+    scoring,
+    segmentation,
+)
 from revpilot.config import get_settings
 from revpilot.logging_config import configure_logging
+from revpilot.services.analytics import AnalyticsError
+from revpilot.services.assumptions import AssumptionError
 
 logger = logging.getLogger("revpilot.api")
 
@@ -33,7 +48,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
     )
 
@@ -59,8 +74,28 @@ def create_app() -> FastAPI:
     async def ai_error(_: Request, exc: AIError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
+    @app.exception_handler(AnalyticsError)
+    async def analytics_error(_: Request, exc: AnalyticsError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+    @app.exception_handler(AssumptionError)
+    async def assumption_error(_: Request, exc: AssumptionError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
     app.include_router(health.router)
-    for module in (overview, segmentation, leads, metrics, ai, datasets, marketing, decisions, forecast):
+    for module in (
+        overview,
+        segmentation,
+        leads,
+        metrics,
+        ai,
+        datasets,
+        marketing,
+        decisions,
+        forecast,
+        scoring,
+        analyst,
+    ):
         app.include_router(module.router, prefix="/api/v1")
     return app
 

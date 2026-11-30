@@ -23,10 +23,13 @@ COPY scripts ./scripts
 COPY alembic.ini ./
 RUN pip install --no-deps .
 
-# Run as a non-root user; the model directory must be writable for training.
-RUN useradd --create-home --uid 1000 app && mkdir -p /app/artifacts && chown app /app/artifacts
+# Run as a non-root user; models and downloaded Kaggle files need writable folders.
+RUN useradd --create-home --uid 1000 app \
+    && mkdir -p /app/artifacts /app/data/raw \
+    && chown -R app /app/artifacts /app/data
 USER app
 
 EXPOSE 8000 8501
-# Migrate, load demo data / train the model if missing, then serve the API.
+# Migrate; on first start load demo + real Kaggle data and train models (later starts skip
+# what's already done); then serve the API.
 CMD ["sh", "-c", "alembic upgrade head && revpilot-bootstrap && uvicorn revpilot.api.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

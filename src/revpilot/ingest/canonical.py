@@ -44,7 +44,7 @@ class FunnelData:
 
 def month_start(values: Any) -> pd.Series:
     """Datetime-like values -> first day of their month, as `date` objects."""
-    stamps = pd.to_datetime(pd.Series(values))
+    stamps: pd.Series = pd.to_datetime(pd.Series(values))
     return stamps.dt.to_period("M").dt.to_timestamp().dt.date
 
 
@@ -72,6 +72,7 @@ def finish_leads(leads: pd.DataFrame) -> pd.DataFrame:
     days = (pd.to_datetime(out["converted_on"]) - pd.to_datetime(out["created_on"])).dt.days
     out["days_to_convert"] = days.where(out["converted"]).astype("Int64")
     out = out.astype(object).where(out.notna(), None)
+    out["converted"] = out["converted"].astype(bool)  # keep a real boolean column
     if out["external_id"].duplicated().any():
         raise ValueError("Duplicate lead ids")
     return out
@@ -88,7 +89,9 @@ def build_monthly(
     end = months.max()
 
     by_month = am.groupby("period").agg(
-        revenue=("revenue", "sum"), orders=("orders", "sum"), active_accounts=("account_id", "nunique")
+        revenue=("revenue", "sum"),
+        orders=("orders", "sum"),
+        active_accounts=("account_id", "nunique"),
     )
     first = am.groupby("account_id")["period"].min()
     last = am.groupby("account_id")["period"].max()
@@ -120,9 +123,16 @@ def build_monthly(
     frame["churned_accounts"] = frame["churned_accounts"].astype("Int64")
     frame["buyers"] = frame["buyers"].astype("Int64")
     columns = [
-        "month", "revenue", "orders", "active_accounts", "new_accounts", "churned_accounts",
-        "buyers", "avg_review_score", "late_delivery_rate",
-    ]  # fmt: skip
+        "month",
+        "revenue",
+        "orders",
+        "active_accounts",
+        "new_accounts",
+        "churned_accounts",
+        "buyers",
+        "avg_review_score",
+        "late_delivery_rate",
+    ]
     out = frame[columns]
     return out.astype(object).where(out.notna(), None)
 

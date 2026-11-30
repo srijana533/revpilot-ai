@@ -1,5 +1,7 @@
 """Synthetic demo data mapped onto the canonical tables (fallback when real data is absent)."""
 
+from typing import Any
+
 import pandas as pd
 
 from revpilot.data.tables import FunnelTables
@@ -39,14 +41,21 @@ def funnel(tables: FunnelTables) -> FunnelData:
         t.marketing_spend["month"].min(), t.marketing_spend["month"].max(), freq="M"
     )
     as_of = months.max()
-    rows = []
-    for sub in t.subscriptions.itertuples():
-        start = sub.started_on.to_period("M")
+    rows: list[tuple[str, Any, float]] = []
+    subs = t.subscriptions
+    for company, started, churned, mrr in zip(
+        subs["company_id"].tolist(),
+        pd.to_datetime(subs["started_on"]).tolist(),
+        pd.to_datetime(subs["churned_on"]).tolist(),
+        subs["mrr_usd"].astype(float).tolist(),
+        strict=True,
+    ):
+        start = pd.Period(started, freq="M")
         # Revenue stops in the month before the churn month.
-        stop = sub.churned_on.to_period("M") - 1 if pd.notna(sub.churned_on) else as_of
+        stop = pd.Period(churned, freq="M") - 1 if pd.notna(churned) else as_of
         for period in pd.period_range(start, max(start, stop), freq="M"):
-            if period <= as_of and (pd.isna(sub.churned_on) or period <= stop):
-                rows.append((str(sub.company_id), period.start_time.date(), float(sub.mrr_usd)))
+            if period <= as_of and period <= stop:
+                rows.append((str(company), period.start_time.date(), mrr))
     account_months = pd.DataFrame(rows, columns=["account_id", "month", "revenue"]).assign(orders=1)
 
     industry = companies["industry"]

@@ -7,10 +7,12 @@ logging, citation extraction from Google Search grounding, and a fallback to
 ungrounded generation when the API key's tier doesn't include search.
 """
 
+import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
 
 from pydantic import BaseModel, ValidationError
 
@@ -57,12 +59,53 @@ class GenerationResult[T: BaseModel]:
     warnings: list[str] = field(default_factory=list)
 
 
+@dataclass
+class ToolSpec:
+    """A function the model may call. `parameters` is a JSON Schema object."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any]
+
+
+@dataclass
+class ToolCall:
+    name: str
+    args: dict[str, Any]
+    result: Any
+    error: str | None = None
+
+
+@dataclass
+class ToolAnswer:
+    text: str
+    model: str
+    calls: list[ToolCall] = field(default_factory=list)
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    latency_ms: int = 0
+    stopped_early: bool = False
+
+
+ToolExecutor = Callable[[str, dict[str, Any]], Any]
+
+
 class LLMClient(Protocol):
     model: str
 
     def generate[T: BaseModel](
         self, *, system: str, prompt: str, schema: type[T], use_search: bool
     ) -> GenerationResult[T]: ...
+
+    def answer_with_tools(
+        self,
+        *,
+        system: str,
+        question: str,
+        tools: list[ToolSpec],
+        execute: ToolExecutor,
+        max_rounds: int = 6,
+    ) -> ToolAnswer: ...
 
 
 class GeminiClient:
@@ -175,6 +218,105 @@ class GeminiClient:
             len(sources),
         )
         return result
+
+    def _generate_raw(self, contents: list[Any], config: Any) -> Any:
+        from google.genai import errors
+
+        delay = 2.0
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            try:
+                return self._client.models.generate_content(
+                    model=self.model, contents=contents, config=config
+                )
+            except errors.APIError as exc:
+                if exc.code not in RETRYABLE_STATUS or attempt == MAX_ATTEMPTS:
+                    raise _translate(exc) from exc
+                logger.warning("Gemini tool call failed (status %s); retrying", exc.code)
+                time.sleep(delay)
+                delay *= 2
+        raise AssertionError("unreachable")
+
+    def answer_with_tools(
+        self,
+        *,
+        system: str,
+        question: str,
+        tools: list[ToolSpec],
+        execute: ToolExecutor,
+        max_rounds: int = 6,
+    ) -> ToolAnswer:
+        """Let the model call `tools` (executed locally) until it writes a final answer."""
+        types = self._types
+        declarations = [
+            types.FunctionDeclaration(
+                name=t.name, description=t.description, parameters_json_schema=t.parameters
+            )
+            for t in tools
+        ]
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            tools=[types.Tool(function_declarations=declarations)],
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+            temperature=0.2,
+        )
+        contents: list[Any] = [types.Content(role="user", parts=[types.Part(text=question)])]
+        calls: list[ToolCall] = []
+        tokens_in = tokens_out = 0
+        started = time.perf_counter()
+        for _ in range(max_rounds):
+            response = self._generate_raw(contents, config)
+            usage = response.usage_metadata
+            tokens_in += getattr(usage, "prompt_token_count", 0) or 0
+            tokens_out += getattr(usage, "candidates_token_count", 0) or 0
+            requested = response.function_calls or []
+            if not requested:
+                return ToolAnswer(
+                    text=response.text or "",
+                    model=self.model,
+                    calls=calls,
+                    input_tokens=tokens_in,
+                    output_tokens=tokens_out,
+                    latency_ms=int((time.perf_counter() - started) * 1000),
+                )
+            # Keep the model's turn (including thought signatures) in the history.
+            contents.append(response.candidates[0].content)
+            parts = []
+            for fc in requested:
+                call = run_tool(execute, fc.name or "", dict(fc.args or {}))
+                calls.append(call)
+                payload = {"error": call.error} if call.error else {"result": call.result}
+                parts.append(types.Part.from_function_response(name=call.name, response=payload))
+            contents.append(types.Content(role="user", parts=parts))
+        return ToolAnswer(
+            text="I couldn't finish the analysis within the allowed number of steps. "
+            "Try a narrower question.",
+            model=self.model,
+            calls=calls,
+            input_tokens=tokens_in,
+            output_tokens=tokens_out,
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            stopped_early=True,
+        )
+
+
+MAX_TOOL_RESULT_CHARS = 12_000
+
+
+def run_tool(execute: ToolExecutor, name: str, args: dict[str, Any]) -> ToolCall:
+    """Run one tool call, turning errors into messages the model can react to."""
+    try:
+        result = execute(name, args)
+    except Exception as exc:  # the model should see the error and adjust
+        logger.info("Tool %s(%s) failed: %s", name, args, exc)
+        return ToolCall(name=name, args=args, result=None, error=str(exc)[:500])
+    text = json.dumps(result, default=str)
+    if len(text) > MAX_TOOL_RESULT_CHARS:
+        return ToolCall(
+            name=name,
+            args=args,
+            result={"truncated": True, "preview": text[:MAX_TOOL_RESULT_CHARS]},
+        )
+    return ToolCall(name=name, args=args, result=json.loads(text))  # plain JSON types only
 
 
 def _translate(exc: Exception) -> AIError:

@@ -7,6 +7,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from revpilot.ai.client import AINotConfiguredError, GeminiClient, LLMClient
@@ -14,13 +15,18 @@ from revpilot.config import Settings, get_settings
 from revpilot.data.tables import FunnelTables, load_tables
 from revpilot.db.session import get_session
 from revpilot.ml.lead_scoring import LeadScoringModel
-from revpilot.ml.scoring import ScoringModel
 
 logger = logging.getLogger(__name__)
 
 
 def settings_dep() -> Settings:
     return get_settings()
+
+
+def engine_dep(session: Session = Depends(get_session)) -> Engine:
+    """The engine behind the request's session, so tests can swap in their own database."""
+    bind = session.get_bind()
+    return bind if isinstance(bind, Engine) else bind.engine
 
 
 def tables_dep(session: Session = Depends(get_session)) -> FunnelTables:

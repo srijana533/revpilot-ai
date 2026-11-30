@@ -1,3 +1,4 @@
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 from tests.factories import FakeLLM, research_report, strategy
+from tests.realdata import load_hand_built_olist, load_scoring_data
 
 from revpilot.api.deps import ai_rate_limiter, lead_model_dep, llm_client_dep, settings_dep
 from revpilot.api.main import create_app
@@ -17,7 +19,9 @@ from revpilot.data.synthetic import generate
 from revpilot.data.tables import FunnelTables
 from revpilot.db.models import Base
 from revpilot.db.session import get_session
+from revpilot.ingest.load import ingest
 from revpilot.ml.lead_scoring import LeadScoringModel, train
+from revpilot.services.models import train_all
 
 
 @pytest.fixture(scope="session")
@@ -107,3 +111,56 @@ def ai_client(app: FastAPI, seeded_engine: Engine, fake_llm: FakeLLM) -> Iterato
     app.dependency_overrides[llm_client_dep] = lambda: fake_llm
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def olist_engine(engine: Engine) -> Engine:
+    """Hand-built Olist-like funnel with numbers verified by hand (see tests/realdata.py)."""
+    load_hand_built_olist(engine)
+    return engine
+
+
+@pytest.fixture
+def demo_engine(seeded_engine: Engine, test_settings: Settings) -> Engine:
+    """Synthetic demo data loaded into the canonical funnel tables (12 months)."""
+    ingest(seeded_engine, "demo", test_settings, download=False)
+    return seeded_engine
+
+
+def _memory_engine() -> Engine:
+    return create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+
+
+@pytest.fixture(scope="session")
+def _trained_scoring(tmp_path_factory: pytest.TempPathFactory) -> tuple[Engine, Path]:
+    """Train the lead and churn models once per test session (it takes ~20 s)."""
+    source = _memory_engine()
+    Base.metadata.create_all(source)
+    model_dir = tmp_path_factory.mktemp("scoring_models")
+    settings = Settings(_env_file=None, app_env="test", model_dir=model_dir)  # type: ignore[call-arg]
+    load_scoring_data(source)
+    train_all(source, settings, ["xeducation", "telco"])
+    return source, model_dir
+
+
+@pytest.fixture
+def scored_engine(
+    engine: Engine, test_settings: Settings, _trained_scoring: tuple[Engine, Path]
+) -> Engine:
+    """Synthetic X Education + Telco rows with trained models and stored scores."""
+    source, model_dir = _trained_scoring
+    src = source.raw_connection()
+    dst = engine.raw_connection()
+    try:
+        src.driver_connection.backup(dst.driver_connection)  # type: ignore[union-attr]
+    finally:
+        src.close()
+        dst.close()
+    test_settings.model_dir.mkdir(parents=True, exist_ok=True)
+    for file in model_dir.glob("*.joblib"):
+        shutil.copy(file, test_settings.model_dir / file.name)
+    return engine

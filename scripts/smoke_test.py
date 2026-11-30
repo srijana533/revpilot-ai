@@ -81,6 +81,7 @@ def main() -> int:
         ),
         ("AI report history", lambda: client.get("/api/v1/ai/reports").raise_for_status()),
     ]
+    checks += decision_checks(client)
 
     failures = 0
     for name, check in checks:
@@ -93,6 +94,69 @@ def main() -> int:
             print(f"FAIL  {name}: {exc}")
     print(f"\n{len(checks) - failures}/{len(checks)} checks passed")
     return 1 if failures else 0
+
+
+def decision_checks(client: httpx.Client) -> list[tuple[str, Callable[[], Any]]]:
+    """Decision features, for whichever datasets are loaded (real data first)."""
+    loaded = {d["key"] for d in client.get("/api/v1/datasets").json()}
+    funnel = "olist" if "olist" in loaded else "demo"
+    budget = {"dataset": funnel, "monthly_budget": 20_000}
+    product = {
+        **budget,
+        "product_description": "A smoke-test product for small businesses.",
+        "target_audience": "Small businesses",
+    }
+    checks: list[tuple[str, Callable[[], Any]]] = [
+        (
+            f"channel economics ({funnel})",
+            lambda: _expect(
+                client.get("/api/v1/marketing/performance", params={"dataset": funnel}),
+                lambda b: b["channels"] and "provenance" in b,
+            ),
+        ),
+        (
+            f"budget optimizer ({funnel})",
+            lambda: _expect(
+                client.post("/api/v1/decisions/budget", json=budget),
+                lambda b: abs(sum(c["budget"] for c in b["channels"]) - 20_000) < 0.01,
+            ),
+        ),
+        (
+            f"what-if ({funnel})",
+            lambda: _expect(
+                client.post(
+                    "/api/v1/decisions/what-if", json={"dataset": funnel, "churn_reduction": 0.2}
+                ),
+                lambda b: b["summary"]["scenario_revenue"] > b["summary"]["baseline_revenue"],
+            ),
+        ),
+        (
+            f"forecast ({funnel})",
+            lambda: _expect(
+                client.get("/api/v1/forecast", params={"dataset": funnel}),
+                lambda b: all(r["p10"] <= r["p50"] <= r["p90"] for r in b["forecast"]),
+            ),
+        ),
+        ("action centre", lambda: client.get("/api/v1/decisions/actions").raise_for_status()),
+        (
+            "marketing evidence (no AI call)",
+            lambda: _expect(
+                client.post("/api/v1/marketing/evidence", json=product), lambda b: b["facts"]
+            ),
+        ),
+    ]
+    for module, dataset in (("churn", "telco"), ("leads", "xeducation")):
+        if dataset in loaded:
+            checks.append(
+                (
+                    f"{module} model ({dataset})",
+                    lambda m=module: _expect(
+                        client.get(f"/api/v1/scoring/{m}/model"),
+                        lambda b: b["metrics"]["roc_auc"] > 0.7,
+                    ),
+                )
+            )
+    return checks
 
 
 def _expect(response: httpx.Response, condition: Callable[[Any], Any]) -> None:

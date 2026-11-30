@@ -1,8 +1,8 @@
 """Load datasets into the database: canonical tables, summaries, registry, then models.
 
-    revpilot-ingest                    # all real datasets (download if needed) + demo
-    revpilot-ingest olist telco        # specific datasets
-    revpilot-ingest --no-download      # only use files already in data/raw
+revpilot-ingest                    # all real datasets (download if needed) + demo
+revpilot-ingest olist telco        # specific datasets
+revpilot-ingest --no-download      # only use files already in data/raw
 """
 
 import argparse
@@ -10,9 +10,10 @@ import logging
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
-from sqlalchemy import Engine, delete, func, select
+from sqlalchemy import Engine, delete, func, insert, select
 
 from revpilot.config import Settings, get_settings
 from revpilot.data.seed import seed_database
@@ -22,7 +23,6 @@ from revpilot.db.bulk import insert_frame
 from revpilot.db.models import (
     Company,
     DatasetRecord,
-    EntityScore,
     GTMAccountMonth,
     GTMLead,
     GTMMonthly,
@@ -54,7 +54,7 @@ def _register(
     with engine.begin() as conn:
         conn.execute(delete(DatasetRecord).where(DatasetRecord.key == info.key))
         conn.execute(
-            DatasetRecord.__table__.insert().values(
+            insert(DatasetRecord).values(
                 key=info.key,
                 modules=list(info.modules),
                 kind=info.kind,
@@ -75,7 +75,7 @@ def _load_funnel(engine: Engine, key: str, data: FunnelData) -> dict[str, int]:
     with engine.begin() as conn:
         for model in FUNNEL_TABLES:
             conn.execute(delete(model).where(model.dataset == key))
-        frames = {
+        frames: dict[Any, pd.DataFrame] = {
             GTMLead: data.leads,
             GTMAccountMonth: data.account_months,
             GTMMonthly: data.monthly,
@@ -134,8 +134,8 @@ def ingest(engine: Engine, key: str, settings: Settings, download: bool = True) 
     else:  # pragma: no cover - guarded by the catalog
         raise KeyError(key)
 
-    with engine.begin() as conn:  # stale scores belong to the old data
-        conn.execute(delete(EntityScore).where(EntityScore.dataset == key))
+    # Stored scores are kept until retraining replaces them in one transaction, so pages
+    # never see an empty list while a dataset reloads.
     logger.info("Ingested %s in %.1fs: %s", key, time.perf_counter() - started, rows)
 
 

@@ -24,7 +24,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--output", type=Path, default=settings.lead_model_path)
+    parser.add_argument("--output", type=Path, default=settings.model_path("leads", "demo"))
     args = parser.parse_args(argv)
 
     configure_logging(settings.log_level)

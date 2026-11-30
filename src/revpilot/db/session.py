@@ -11,8 +11,11 @@ from revpilot.config import get_settings
 
 @lru_cache
 def get_engine() -> Engine:
+    url = get_settings().database_url
+    # Fail fast (10 s) when the database is unreachable instead of hanging requests.
+    connect_args = {"connect_timeout": 10} if url.startswith("postgresql") else {}
     # pool_pre_ping avoids errors when a hosted database drops idle connections.
-    return create_engine(get_settings().database_url, pool_pre_ping=True)
+    return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
 
 
 @lru_cache

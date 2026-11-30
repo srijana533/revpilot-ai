@@ -42,9 +42,12 @@ def _clean_text(series: pd.Series) -> pd.Series:
 def load(raw_dir: Path) -> tuple[pd.DataFrame, list[str]]:
     raw = pd.read_csv(raw_dir / "xeducation" / FILE)
     source = _clean_text(raw["Lead Source"])
-    # The export has both "Google" and "google"; merge case variants.
-    canonical = source.groupby(source.str.lower()).agg(lambda s: s.mode().iat[0])
-    source = source.str.lower().map(canonical)
+    # The export has both "Google" and "google"; map each spelling to the most common one.
+    counts = source.value_counts()
+    canonical: dict[str, str] = {}
+    for spelling in counts.index:  # most common first
+        canonical.setdefault(str(spelling).lower(), str(spelling))
+    source = source.map(lambda s: canonical[str(s).lower()])
 
     numeric_missing = int(raw[["TotalVisits", "Page Views Per Visit"]].isna().any(axis=1).sum())
     frame = pd.DataFrame(

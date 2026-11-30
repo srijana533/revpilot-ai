@@ -24,10 +24,14 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
       GEMINI_USE_SEARCH: ${GEMINI_USE_SEARCH:-true}
+      INGEST_REAL_DATA: ${INGEST_REAL_DATA:-true}
+      KAGGLE_USERNAME: ${KAGGLE_USERNAME:-}
+      KAGGLE_KEY: ${KAGGLE_KEY:-}
     ports:
       - "8000:8000"
     volumes:
       - artifacts:/app/artifacts
+      - rawdata:/app/data/raw  # Kaggle downloads, kept across rebuilds
     depends_on:
       db:
         condition: service_healthy
@@ -36,7 +40,8 @@ services:
       interval: 10s
       timeout: 3s
       retries: 12
-      start_period: 60s
+      # First start downloads ~45 MB from Kaggle, loads it and trains models (a few minutes).
+      start_period: 600s
 
   frontend:
     image: revpilot:local
@@ -54,3 +59,4 @@ services:
 volumes:
   pgdata:
   artifacts:
+  rawdata:

@@ -51,8 +51,12 @@ jobs:
       - run: alembic upgrade head
       - name: Schema matches the models (no missing migration)
         run: alembic check
-      - name: Seed demo data and train the model
+      - name: Load demo + real Kaggle datasets and train the models
         run: revpilot-bootstrap
+      - name: Real data loaded (fails if a Kaggle download or ingest broke)
+        run: |
+          python -c "from revpilot.db.session import get_engine; from revpilot.ingest.load import loaded_datasets; \
+          got = loaded_datasets(get_engine()); print(got); assert {'olist', 'xeducation', 'telco', 'demo'} <= got"
       - name: Start the API
         run: |
           uvicorn revpilot.api.main:app --port 8000 &

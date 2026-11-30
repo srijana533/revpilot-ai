@@ -2,7 +2,7 @@
 
 import csv
 import io
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 from sqlalchemy import Connection, Table, text
@@ -16,14 +16,18 @@ def _copy_rows(conn: Connection, table: Table, frame: pd.DataFrame) -> None:
     dbapi = conn.connection.dbapi_connection
     assert dbapi is not None
     with dbapi.cursor() as cursor:  # type: ignore[attr-defined]
-        sql = f'COPY "{table.name}" ({columns}) FROM STDIN WITH (FORMAT csv, NULL \'\\N\')'
+        sql = f"COPY \"{table.name}\" ({columns}) FROM STDIN WITH (FORMAT csv, NULL '\\N')"
         with cursor.copy(sql) as copy:
             while chunk := buffer.read(1 << 20):
                 copy.write(chunk)
 
 
-def insert_frame(conn: Connection, table: Table, frame: pd.DataFrame) -> int:
-    """Insert all rows of `frame` (columns must match table columns). Returns row count."""
+def insert_frame(conn: Connection, table: Any, frame: pd.DataFrame) -> int:
+    """Insert all rows of `frame` into `table` (a model's `__table__`). Returns row count.
+
+    Column names must match the table's columns.
+    """
+    table = cast(Table, table)
     if frame.empty:
         return 0
     unknown = set(frame.columns) - set(table.columns.keys())
@@ -32,8 +36,8 @@ def insert_frame(conn: Connection, table: Table, frame: pd.DataFrame) -> int:
     if conn.dialect.name == "postgresql":
         _copy_rows(conn, table, _for_copy(frame))
     else:
-        records: list[dict[str, Any]] = frame.astype(object).where(frame.notna(), None).to_dict(
-            "records"
+        records = cast(
+            list[dict[str, Any]], frame.astype(object).where(frame.notna(), None).to_dict("records")
         )
         for start in range(0, len(records), 5_000):
             conn.execute(table.insert(), records[start : start + 5_000])

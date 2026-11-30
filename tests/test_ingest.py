@@ -6,9 +6,8 @@ import pandas as pd
 import pytest
 from sqlalchemy import Engine, func, select
 
-from revpilot.db.models import DatasetRecord, GTMLead, GTMMonthly
-from revpilot.ingest.canonical import FunnelData, build_monthly, finish_leads
-
+from revpilot.db.models import GTMLead
+from revpilot.ingest.canonical import build_monthly, finish_leads
 
 # --- Canonical builders -------------------------------------------------------
 
@@ -89,6 +88,7 @@ def test_olist_loader(tmp_path: Path) -> None:
     """Olist loader raises FileNotFoundError when files are absent."""
     with pytest.raises(FileNotFoundError):
         from revpilot.ingest.olist import load
+
         load(tmp_path)
 
 
@@ -96,6 +96,7 @@ def test_xeducation_loader(tmp_path: Path) -> None:
     """X Education loader raises FileNotFoundError when file is absent."""
     with pytest.raises(FileNotFoundError):
         from revpilot.ingest.xeducation import load
+
         load(tmp_path)
 
 
@@ -103,18 +104,20 @@ def test_telco_loader(tmp_path: Path) -> None:
     """Telco loader raises FileNotFoundError when file is absent."""
     with pytest.raises(FileNotFoundError):
         from revpilot.ingest.telco import load
+
         load(tmp_path)
 
 
 # --- ingest_all with SQLite ---------------------------------------------------
 
 
-def test_ingest_all_demo_no_real_files(engine: Engine, test_settings) -> None:  # type: ignore[no-untyped-def]
+def test_ingest_all_demo_no_real_files(engine: Engine, test_settings, tmp_path) -> None:  # type: ignore[no-untyped-def]
     """ingest_all loads demo without raw files and skips real datasets gracefully."""
-    from revpilot.config import Settings
     from revpilot.ingest.load import ingest_all
 
-    results = ingest_all(engine, test_settings, ["demo", "olist"], download=False)
+    # An empty raw-data folder, so the test never depends on files in ./data/raw.
+    empty = test_settings.model_copy(update={"raw_data_dir": tmp_path / "no_raw"})
+    results = ingest_all(engine, empty, ["demo", "olist"], download=False)
     assert results["demo"] == "loaded"
     assert results.get("olist", "").startswith("failed")
 

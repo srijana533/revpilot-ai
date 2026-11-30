@@ -1,4 +1,4 @@
-"""Module 4: GTM performance dashboard."""
+"""Module 4: GTM performance dashboard (demo data)."""
 
 import pandas as pd
 import plotly.express as px
@@ -21,6 +21,11 @@ setup_page(
     "GTM Performance Dashboard",
     "📊",
     "CAC, LTV, conversion, churn, revenue growth and ROI, overall and by acquisition channel.",
+)
+st.info(
+    "This dashboard uses synthetic demo data. "
+    "For real Olist data, open **Analyse → Revenue & Channels**.",
+    icon="ℹ️",
 )
 require_data()
 

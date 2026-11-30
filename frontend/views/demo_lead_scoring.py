@@ -1,4 +1,4 @@
-"""Module 3: lead scoring."""
+"""Module 3: lead scoring (demo data)."""
 
 import pandas as pd
 import plotly.express as px
@@ -12,6 +12,11 @@ setup_page(
     "🎯",
     "Every lead gets a 0-100 score (its percentile among past leads), a conversion "
     "probability, a grade and the reasons behind it.",
+)
+st.info(
+    "This page uses synthetic demo data. "
+    "For lead scoring on real X Education data, open **Analyse → Lead Scoring**.",
+    icon="ℹ️",
 )
 require_data()
 

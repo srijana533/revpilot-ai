@@ -29,7 +29,12 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, SplineTransformer, StandardScaler
+from sklearn.preprocessing import (
+    FunctionTransformer,
+    OneHotEncoder,
+    SplineTransformer,
+    StandardScaler,
+)
 
 from revpilot import __version__
 
@@ -55,8 +60,12 @@ class FeatureSpec:
     @property
     def features(self) -> list[str]:
         return [
-            *self.categorical, *self.log_numeric, *self.spline_numeric, *self.numeric, *self.binary
-        ]  # fmt: skip
+            *self.categorical,
+            *self.log_numeric,
+            *self.spline_numeric,
+            *self.numeric,
+            *self.binary,
+        ]
 
     def label(self, feature: str) -> str:
         return self.labels.get(feature, feature.replace("_", " ").capitalize())
@@ -81,7 +90,9 @@ def _preprocessor(spec: FeatureSpec) -> ColumnTransformer:
         parts.append(("cat", encoder, list(spec.categorical)))
     log = FunctionTransformer(_log1p, feature_names_out="one-to-one")
     if spec.log_numeric:
-        parts.append(("log", Pipeline([("log", log), ("scale", StandardScaler())]), list(spec.log_numeric)))
+        parts.append(
+            ("log", Pipeline([("log", log), ("scale", StandardScaler())]), list(spec.log_numeric))
+        )
     if spec.spline_numeric:
         spline = Pipeline(
             [
@@ -93,7 +104,13 @@ def _preprocessor(spec: FeatureSpec) -> ColumnTransformer:
     if spec.numeric:
         parts.append(("num", StandardScaler(), list(spec.numeric)))
     if spec.binary:
-        parts.append(("bin", FunctionTransformer(_as_float, feature_names_out="one-to-one"), list(spec.binary)))
+        parts.append(
+            (
+                "bin",
+                FunctionTransformer(_as_float, feature_names_out="one-to-one"),
+                list(spec.binary),
+            )
+        )
     return ColumnTransformer(parts, verbose_feature_names_out=False)
 
 
@@ -115,7 +132,12 @@ class Reason:
     impact: float  # percentage points of probability vs the average row
 
     def as_dict(self) -> dict[str, Any]:
-        return {"feature": self.feature, "label": self.label, "value": self.value, "impact": self.impact}
+        return {
+            "feature": self.feature,
+            "label": self.label,
+            "value": self.value,
+            "impact": self.impact,
+        }
 
 
 def _lift_table(y: np.ndarray, p: np.ndarray, bins: int = 10) -> list[dict[str, float]]:
@@ -142,8 +164,13 @@ def _gains_curve(y: np.ndarray, p: np.ndarray, points: int = 20) -> list[dict[st
     captured = np.cumsum(y[order]) / max(y.sum(), 1)
     out = [{"share_contacted": 0.0, "share_captured": 0.0}]
     for k in range(1, points + 1):
-        n = int(round(len(y) * k / points))
-        out.append({"share_contacted": round(k / points, 3), "share_captured": round(float(captured[n - 1]), 4)})
+        n = round(len(y) * k / points)
+        out.append(
+            {
+                "share_contacted": round(k / points, 3),
+                "share_captured": round(float(captured[n - 1]), 4),
+            }
+        )
     return out
 
 
@@ -269,16 +296,28 @@ class ScoringModel:
         frame = pd.DataFrame({"column": self._columns, "coefficient": self._coef})
         frame["feature"] = [self.spec.label(s) for s in self._source]
         frame = frame.reindex(frame["coefficient"].abs().sort_values(ascending=False).index)
-        return frame.head(top).round(4).to_dict("records")
+        return [
+            {str(k): v for k, v in row.items()}
+            for row in frame.head(top).round(4).to_dict("records")
+        ]
 
     def input_schema(self) -> list[dict[str, Any]]:
         """Form fields for scoring new rows, derived from the training data."""
         fields: list[dict[str, Any]] = []
         for f in self.spec.categorical:
-            fields.append({"name": f, "label": self.spec.label(f), "type": "category", "options": self.categories[f]})
+            fields.append(
+                {
+                    "name": f,
+                    "label": self.spec.label(f),
+                    "type": "category",
+                    "options": self.categories[f],
+                }
+            )
         for f in (*self.spec.log_numeric, *self.spec.spline_numeric, *self.spec.numeric):
             lo, hi = self.numeric_ranges[f]
-            fields.append({"name": f, "label": self.spec.label(f), "type": "number", "min": lo, "max": hi})
+            fields.append(
+                {"name": f, "label": self.spec.label(f), "type": "number", "min": lo, "max": hi}
+            )
         for f in self.spec.binary:
             fields.append({"name": f, "label": self.spec.label(f), "type": "boolean"})
         return fields
@@ -303,14 +342,19 @@ class TrainingResult:
 
 
 def _logistic(spec: FeatureSpec) -> Pipeline:
-    return Pipeline([("pre", _preprocessor(spec)), ("clf", LogisticRegression(C=1.0, max_iter=5_000))])
+    return Pipeline(
+        [("pre", _preprocessor(spec)), ("clf", LogisticRegression(C=1.0, max_iter=5_000))]
+    )
 
 
 def _benchmark(spec: FeatureSpec, seed: int) -> Pipeline:
     return Pipeline(
         [
             ("pre", _preprocessor(spec)),
-            ("clf", HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=seed)),
+            (
+                "clf",
+                HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=seed),
+            ),
         ]
     )
 
@@ -327,7 +371,9 @@ def train(
     seed: int = 42,
 ) -> TrainingResult:
     if len(frame) < 200 or y.nunique() < 2:
-        raise ValueError(f"Not enough rows to train (have {len(frame)}, need 200 with both outcomes)")
+        raise ValueError(
+            f"Not enough rows to train (have {len(frame)}, need 200 with both outcomes)"
+        )
     X = frame[spec.features]
     y_arr = y.to_numpy().astype(int)
     oof = np.full(len(frame), np.nan)
@@ -342,7 +388,9 @@ def train(
         test = (times >= split_date).to_numpy()
         lr = _logistic(spec).fit(X[~test], y_arr[~test])
         oof[test] = lr.predict_proba(X[test])[:, 1]
-        bench[test] = _benchmark(spec, seed).fit(X[~test], y_arr[~test]).predict_proba(X[test])[:, 1]
+        bench[test] = (
+            _benchmark(spec, seed).fit(X[~test], y_arr[~test]).predict_proba(X[test])[:, 1]
+        )
         # Older rows: scored by a cross-fitted model over the training part only.
         folds = StratifiedKFold(5, shuffle=True, random_state=seed)
         train_idx = np.flatnonzero(~test)
@@ -358,15 +406,23 @@ def train(
         test = np.ones(len(frame), dtype=bool)
         folds = StratifiedKFold(5, shuffle=True, random_state=seed)
         for fit_i, pred_i in folds.split(X, y_arr):
-            oof[pred_i] = _logistic(spec).fit(X.iloc[fit_i], y_arr[fit_i]).predict_proba(X.iloc[pred_i])[:, 1]
-            bench[pred_i] = _benchmark(spec, seed).fit(X.iloc[fit_i], y_arr[fit_i]).predict_proba(X.iloc[pred_i])[:, 1]
+            oof[pred_i] = (
+                _logistic(spec).fit(X.iloc[fit_i], y_arr[fit_i]).predict_proba(X.iloc[pred_i])[:, 1]
+            )
+            bench[pred_i] = (
+                _benchmark(spec, seed)
+                .fit(X.iloc[fit_i], y_arr[fit_i])
+                .predict_proba(X.iloc[pred_i])[:, 1]
+            )
         periods = {}
 
     metrics = _metrics(y_arr[test], oof[test], bench[test])
     metrics.update(
         {
             "model": "logistic_regression",
-            "validation": "time-based holdout" if validation == "time" else "5-fold stratified cross-validation",
+            "validation": "time-based holdout"
+            if validation == "time"
+            else "5-fold stratified cross-validation",
             "rows": len(frame),
             "test_rows": int(test.sum()),
             **periods,
@@ -376,9 +432,7 @@ def train(
     # Final model on all rows, used for new predictions and explanations.
     final = _logistic(spec).fit(X, y_arr)
     transformed = final.named_steps["pre"].transform(X)
-    categories = {
-        c: sorted(map(str, frame[c].value_counts().index[: 60])) for c in spec.categorical
-    }
+    categories = {c: sorted(map(str, frame[c].value_counts().index[:60])) for c in spec.categorical}
     ranges = {
         c: (float(frame[c].min()), float(frame[c].quantile(0.995)))
         for c in (*spec.log_numeric, *spec.spline_numeric, *spec.numeric)
@@ -395,6 +449,12 @@ def train(
     )
     logger.info(
         "Trained %s model on %s rows: AUC %.3f (benchmark %.3f), %s",
-        task, len(frame), metrics["roc_auc"], metrics["benchmark_roc_auc"], metrics["validation"],
-    )  # fmt: skip
-    return TrainingResult(model, pd.Series(oof, index=frame.index), pd.Series(test, index=frame.index))
+        task,
+        len(frame),
+        metrics["roc_auc"],
+        metrics["benchmark_roc_auc"],
+        metrics["validation"],
+    )
+    return TrainingResult(
+        model, pd.Series(oof, index=frame.index), pd.Series(test, index=frame.index)
+    )

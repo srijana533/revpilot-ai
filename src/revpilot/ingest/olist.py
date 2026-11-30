@@ -168,10 +168,23 @@ def load(raw_dir: Path) -> FunnelData:
     ]
 
     sales_table = sales[
-        ["order_id", "order_item_id", "seller_id", "customer_unique_id", "customer_state",
-         "seller_state", "category", "status", "purchased_on", "month", "price",
-         "freight_value", "review_score", "delivered_late"]
-    ].rename(columns={"freight_value": "freight"})  # fmt: skip
+        [
+            "order_id",
+            "order_item_id",
+            "seller_id",
+            "customer_unique_id",
+            "customer_state",
+            "seller_state",
+            "category",
+            "status",
+            "purchased_on",
+            "month",
+            "price",
+            "freight_value",
+            "review_score",
+            "delivered_late",
+        ]
+    ].rename(columns={"freight_value": "freight"})
     sales_table["seller_state"] = sales_table["seller_state"].fillna("NA")
     sales_table["review_score"] = sales_table["review_score"].round().astype("Int64")
     sales_table["delivered_late"] = sales_table["delivered_late"].map(

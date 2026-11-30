@@ -1,10 +1,14 @@
 """Valid AI outputs and a fake LLM client, so AI features are tested without Gemini."""
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
 
-from revpilot.ai.client import AIError, GenerationResult, Source
+from revpilot.ai.client import AIError, GenerationResult, Source, ToolAnswer, ToolSpec, run_tool
+
+if TYPE_CHECKING:
+    from revpilot.ai.marketing import MarketingPlan
 from revpilot.ai.schemas import (
     Campaign,
     ChannelPlan,
@@ -157,3 +161,114 @@ class FakeLLM:
             output_tokens=200,
             latency_ms=5,
         )
+
+    # Scripted tool use for the AI Analyst: (tool name, args) pairs run through the real
+    # executor, then `answer_text` is returned.
+    tool_script: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    answer_text: str = "Answer from tools."
+
+    def answer_with_tools(
+        self,
+        *,
+        system: str,
+        question: str,
+        tools: list[ToolSpec],
+        execute: Any,
+        max_rounds: int = 6,
+    ) -> ToolAnswer:
+        if self.error:
+            raise self.error
+        self.calls.append({"system": system, "prompt": question, "tools": [t.name for t in tools]})
+        calls = [run_tool(execute, name, args) for name, args in self.tool_script]
+        return ToolAnswer(
+            text=self.answer_text, model=self.model, calls=calls, input_tokens=10, output_tokens=20
+        )
+
+
+def marketing_plan(channel: str = "Referral", evidence: list[str] | None = None) -> "MarketingPlan":
+    from revpilot.ai.marketing import (
+        AudienceMessage,
+        Campaign,
+        ChannelStrategy,
+        CompetitorInsight,
+        Finding,
+        MarketingPlan,
+        PlanPhase,
+        PlanTask,
+        Positioning,
+        Recommendation,
+    )
+    from revpilot.ai.marketing import ContentIdea as PlanContentIdea
+
+    ev = ["F1"] if evidence is None else evidence
+    rec = Recommendation(
+        action="Shorten the demo form", rationale="Fewer steps", effort="low", evidence=ev
+    )
+    return MarketingPlan(
+        executive_summary="Double down on the best channel.",
+        key_findings=[Finding(finding="Referral converts best", evidence=ev)],
+        channel_strategies=[
+            ChannelStrategy(
+                channel=channel,
+                role="scale",
+                rationale="Best LTV:CAC",
+                tactics=["Partner programme"],
+                kpis=["Conversion rate"],
+                evidence=ev,
+            ),
+            ChannelStrategy(
+                channel="TikTok",
+                role="test",
+                rationale="New audience",
+                tactics=["Short videos"],
+                kpis=["CTR"],
+                evidence=[],
+            ),
+        ],
+        positioning=Positioning(
+            positioning_statement="For ops teams, X is the tool that...",
+            core_message="Less busywork",
+            proof_points=["Integrations"],
+            audience_messages=[
+                AudienceMessage(segment="SMB", message="Save time", best_channels=[channel])
+            ],
+        ),
+        content_ideas=[
+            PlanContentIdea(
+                title="Case study",
+                format="case_study",
+                funnel_stage="decision",
+                channel=channel,
+                rationale="Proof",
+                evidence=ev,
+            )
+        ],
+        campaigns=[
+            Campaign(
+                name="Launch",
+                channel=channel,
+                audience="SMB",
+                objective="Leads",
+                duration_days=30,
+                tactics=["Email"],
+                success_metrics=["Leads"],
+                evidence=ev,
+            )
+        ],
+        acquisition_strategies=[rec],
+        conversion_improvements=[rec],
+        retention_improvements=[rec],
+        competitor_insights=[
+            CompetitorInsight(competitor="Acme", observation="Cheap", opportunity="Premium")
+        ],
+        execution_plan=[
+            PlanPhase(
+                phase=p,
+                goal="Goal",
+                milestone_kpis=["Leads"],
+                tasks=[PlanTask(week=w, task="Do", owner="Marketing", deliverable="Done")],
+            )
+            for p, w in (("Days 1-30", 1), ("Days 31-60", 5), ("Days 61-90", 9))
+        ],
+        risks=["Small sample"],
+    )

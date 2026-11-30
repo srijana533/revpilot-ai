@@ -1,4 +1,11 @@
-"""Make a fresh deployment usable: ingest datasets and train models. Safe to run on every start.
+"""Make a deployment usable on first start; fast and safe on every restart.
+
+1. Seed the synthetic demo if the database has no demo leads, and load it into the
+   canonical funnel tables.
+2. If INGEST_REAL_DATA is on (default), load each real dataset that isn't loaded yet
+   (Olist, X Education, Telco), downloading it from Kaggle if the raw files are missing.
+   Failures are logged, not fatal: the demo still works.
+3. Train each model whose file is missing.
 
 Usage:
     revpilot-bootstrap
@@ -6,45 +13,70 @@ Usage:
 
 import logging
 
-from revpilot.config import get_settings
+from sqlalchemy import Engine, func, select
+
+from revpilot.config import Settings, get_settings
+from revpilot.data.seed import seed_database
+from revpilot.data.synthetic import generate
+from revpilot.db.models import Lead
 from revpilot.db.session import get_engine
+from revpilot.ingest.load import ingest, loaded_datasets
 from revpilot.logging_config import configure_logging
+from revpilot.services.models import train_all
 
 logger = logging.getLogger(__name__)
+
+REAL_DATASETS = ("olist", "xeducation", "telco")
+MODEL_FILES = {
+    "demo": ("leads", "demo"),
+    "xeducation": ("leads", "xeducation"),
+    "telco": ("churn", "telco"),
+}
+
+
+def bootstrap(engine: Engine, settings: Settings) -> dict[str, str]:
+    status: dict[str, str] = {}
+    with engine.connect() as conn:
+        demo_leads = conn.execute(select(func.count()).select_from(Lead)).scalar_one()
+    if demo_leads == 0:
+        logger.info("Seeding synthetic demo data")
+        seed_database(engine, generate())
+
+    loaded = loaded_datasets(engine)
+    if "demo" not in loaded:
+        ingest(engine, "demo", settings, download=False)
+    status["demo"] = "loaded"
+
+    if settings.ingest_real_data:
+        for key in REAL_DATASETS:
+            if key in loaded:
+                status[key] = "already loaded"
+                continue
+            try:
+                ingest(engine, key, settings, download=True)
+                status[key] = "loaded"
+            except Exception as exc:  # network, Kaggle or file problems must not stop the app
+                logger.warning("Could not load %s (demo data still works): %s", key, exc)
+                status[key] = f"failed: {exc}"
+    else:
+        logger.info("INGEST_REAL_DATA is off; using demo data only")
+
+    available = loaded_datasets(engine)
+    to_train = [
+        key for key, (module, dataset) in MODEL_FILES.items()
+        if key in available and not settings.model_path(module, dataset).exists()
+    ]  # fmt: skip
+    if to_train:
+        logger.info("Training models for: %s", ", ".join(to_train))
+        train_all(engine, settings, to_train)
+    return status
 
 
 def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
-    engine = get_engine()
-
-    from revpilot.ingest.load import ingest, loaded_datasets
-    from revpilot.services.models import train_all
-
-    loaded: list[str] = []
-
-    # Try real datasets first; failures are non-fatal
-    for key in ("olist", "xeducation", "telco"):
-        try:
-            ingest(engine, key, settings, download=True)
-            loaded.append(key)
-            logger.info("Loaded dataset: %s", key)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Could not load %s (raw files absent or download failed): %s", key, exc)
-
-    # Always ensure demo data is available
-    try:
-        ingest(engine, "demo", settings, download=False)
-        loaded.append("demo")
-        logger.info("Demo data loaded")
-    except Exception as exc:  # noqa: BLE001
-        logger.error("Failed to load demo data: %s", exc)
-
-    if not loaded:
-        logger.warning("No datasets loaded; the application will start with an empty database")
-        return
-
-    train_all(engine, settings, loaded)
+    for key, state in bootstrap(get_engine(), settings).items():
+        logger.info("%-11s %s", key, state)
 
 
 if __name__ == "__main__":

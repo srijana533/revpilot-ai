@@ -1,4 +1,4 @@
-"""Module 5: AI GTM strategy generator."""
+"""Module 5: AI GTM strategy generator (demo data)."""
 
 import pandas as pd
 import plotly.express as px
@@ -20,6 +20,11 @@ setup_page(
     "🚀",
     "Persona, competitor positioning, pricing, channels, marketing plan, outreach templates "
     "and a 30-day roadmap, using your own channel performance data.",
+)
+st.info(
+    "For a data-grounded marketing plan with an optimized budget split, open "
+    "**Decide → AI Marketing Strategy**.",
+    icon="ℹ️",
 )
 
 try:

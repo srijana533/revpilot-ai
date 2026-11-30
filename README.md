@@ -1,298 +1,240 @@
 # RevPilot AI
 
-**AI-powered go-to-market and revenue intelligence for SaaS teams.**
+**A go-to-market decision platform: how to market, acquire and retain customers, decided from real data.**
 
-RevPilot AI helps a SaaS company decide who to sell to, which leads to call first, what
-customers cost to acquire, and which channels pay back. It combines a data platform,
-machine-learning models and Gemini-powered research and strategy generation behind one API.
+RevPilot AI loads three real public datasets, measures what happened, explains why, and turns that
+into ranked decisions: which channels to fund and by how much, which leads to call, which customers
+to save and how. Every number in the app is labelled with where it comes from.
 
 ![CI](https://github.com/<your-username>/revpilot-ai/actions/workflows/ci.yml/badge.svg)
 
-## Modules
+## Data
 
-| Module | What it does | How |
+| Dataset | Real or synthetic | Size | Used for | Licence |
+| --- | --- | --- | --- | --- |
+| [Olist marketing funnel](https://www.kaggle.com/datasets/olistbr/marketing-funnel-olist) + [Brazilian e-commerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) | Real (BRL) | 8,000 MQLs, 842 closed deals, 112k order items, 3,000 sellers | Funnel, channels, revenue, segments, budget, forecast | CC BY-NC-SA 4.0 |
+| [X Education lead scoring](https://www.kaggle.com/datasets/amritachatterjee09/lead-scoring-dataset) | Real (INR) | 9,240 leads | Lead scoring, lead-source economics | Not stated by uploader |
+| [IBM Telco customer churn](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) | Real (USD) | 7,043 customers | Churn prediction, retention plays | IBM sample data |
+| Synthetic B2B SaaS demo | Synthetic (USD) | 5,000 leads, 2 years | Fallback, tests, the original demo pages | Generated |
+
+The datasets download anonymously from Kaggle on first start (`revpilot-ingest` / `revpilot-bootstrap`).
+The licences allow non-commercial use, which covers a portfolio project.
+
+### What is real and what is estimated
+
+No public dataset contains marketing spend or a company's own margin. RevPilot never hides that:
+
+| Label | Meaning | Examples |
 | --- | --- | --- |
-| 🔎 **AI Market Research** | Competitors, pricing, positioning, target industries and segments for any product | Gemini with Google Search grounding, cited sources, JSON-schema output |
-| 👥 **Customer Segmentation** | Upload a customer CSV and get named segments with a recommended action each | Row-level validation, K-Means with silhouette-based k, rule-based segment naming |
-| 🎯 **Lead Scoring** | Scores every lead 0-100 with a grade and the reasons behind it | Logistic regression on mature leads, time-based validation, exact per-feature explanations |
-| 📊 **GTM Dashboard** | CAC, LTV, LTV:CAC, conversion, churn, revenue growth, ROI and payback, by channel and period | Pandas metrics engine with unit-tested definitions, Plotly charts, auto insights |
-| 🚀 **GTM Strategy Generator** | Persona, positioning, pricing tiers, channel budget, marketing plan, outreach templates, 30-day roadmap | Gemini structured output, grounded in the company's own channel CAC/LTV data, PDF export |
+| 🟢 Actual | Counted from the data | Leads, conversions, conversion rate, seller GMV, churned accounts, review scores |
+| 🟡 Assumption | Editable in **Data → Datasets & Assumptions** | Cost per lead per channel, Olist take rate, revenue per enrolment, retention offer success rate |
+| 🟠 Estimate | Actual data combined with assumptions | Spend, CAC, LTV, ROI, payback (on real data) |
+| 🔵 Projection | Forward-looking calculation | Budget allocation outcomes, what-if scenarios, forecasts |
+| 🟣 Model | Machine-learning prediction | Lead and churn probabilities, retention-play effects |
+| 🤖 AI suggestion | Written by Gemini, not backed by a data point | Campaign ideas without cited facts |
+
+Only the synthetic demo has recorded spend, so only there is CAC shown as actual.
+
+**Break-even cost per lead** (conversion rate x value per conversion) is shown next to every assumed
+cost per lead. It tells you the most you can pay for a lead in that channel without depending on the
+cost assumption itself.
+
+### Data quality handled at ingest
+
+* Olist MQLs before Jan 2018 convert at 3% vs 14% after (closed-deal records start in Dec 2017), so
+  funnel metrics default to 2018. Sparse and partial months at the edges of the sales export are
+  excluded; canceled and unavailable orders don't count as revenue.
+* Only 46% of Olist's closed deals ever sold anything, so a conversion is valued at
+  LTV x activation rate. Without that, ROI would be overstated about twofold.
+* X Education's sales-recorded columns (Tags, Lead Quality, Last Activity) are excluded: they are
+  filled in after contact and leak the outcome (AUC 0.97 with them, which would be fiction).
+  Sources converting at 85%+ (Reference, Welingak) are flagged as likely recording artefacts and
+  kept out of budget recommendations.
+* Leads with no recorded source ("unknown") are never recommended for budget: you can't buy more of them.
+
+Each dataset's notes are shown on every page that uses it.
+
+## Features
+
+**Decide**
+
+| Page | What it does |
+| --- | --- |
+| ⚡ Action Centre | Ranked actions across models: customers worth a retention offer (with the play most likely to work and the expected net value), leads to call now, channels to grow or cut. |
+| 🎯 Budget Optimizer & What-if | Enter a monthly budget and get the channel split with projected leads, conversions (with 90% range), CAC and value, compared with your current mix. What-if planner for budget, conversion, churn and ARPA changes. Revenue forecast with a backtest. |
+| 🚀 AI Marketing Strategy | A full marketing plan: channel strategy, positioning, messaging by segment, content ideas, campaigns, acquisition, conversion and retention improvements, competitor opportunities (web-grounded when competitors are given) and a 30/60/90-day execution plan. Exports to PDF and Markdown. |
+| 💬 AI Analyst | Ask questions in plain English. Gemini calls RevPilot's calculations as tools and may quote only their results; each answer shows the calls it used. |
+
+**Analyse**: Revenue & Channels, Lead Scoring (X Education), Churn & Retention (Telco), Customer
+Segmentation. **AI research**: Market Research and a GTM Strategy Generator. **Data**: datasets,
+quality notes and the assumption editor.
+
+### How the AI is kept honest
+
+1. RevPilot computes the facts: channel economics, the optimizer's budget split, trends, lead and
+   churn drivers. Each fact gets an ID and a provenance tag.
+2. The budget allocation comes from the deterministic optimizer. The AI's output schema has no
+   fields for budgets, ROI or forecasts.
+3. The AI must cite fact IDs for each recommendation. The server removes unknown IDs, flags
+   channels that aren't in the data, checks that all three plan phases exist, and lists any
+   percentage or amount in the text that doesn't match a computed fact.
+4. Recommendations without valid evidence are shown as 🤖 AI suggestions.
+
+## Decision methods
+
+**Budget optimizer.** Value per unit of spend = conversion rate x value per conversion / cost per
+lead. Channels are ranked by the *pessimistic* end of their 90% conversion interval, so small
+channels don't win on luck. Each channel is capped at 2x its historical monthly spend (its proven
+scale) and 50% of the budget, then filled best-first. Money beyond proven scale is flagged. When no
+channel pays back at the current assumptions, the result says so instead of pretending.
+
+**Unit economics.** Monthly churn is measured: an account is lost after 3 months with no revenue,
+and months too recent to confirm are excluded. LTV = monthly value per account (ARPA x take rate or
+margin) / churn, with the lifetime capped at 60 months.
+
+**Forecast.** Damped drift on log revenue with a 1,000-run bootstrap. A straight trend line was
+tested first and rejected: in rolling backtests it had 63% error on Olist and missed its own 80%
+band 17 times out of 21. Damped drift has 17% error with 20 of 21 months inside the band (Olist)
+and 3.7% error on the demo. The page shows these backtest figures.
+
+**Lead and churn models.** Logistic regression with spline terms; gradient boosting is trained as a
+benchmark and reported. Validation is 5-fold cross-validation (these datasets have no dates). Stored
+scores are out-of-fold, so no lead or customer is scored by a model that saw its own outcome. Each
+score breaks down exactly into per-feature reasons.
+
+| Model | ROC AUC | Benchmark (GBM) | Top 10% vs average |
+| --- | --- | --- | --- |
+| X Education lead scoring | 0.872 | 0.870 | 95.6% vs 38.5% enrol |
+| Telco churn | 0.849 | 0.834 | 75.9% vs 26.5% churn |
+
+**Retention plays.** For each at-risk customer, the model tests levers (1-year contract, online
+security, tech support, automatic payment) and recommends the one with the largest drop in predicted
+risk. This is an association in historical data, not a proven effect; the UI says so. Customers are
+contacted only when probability x save rate x monthly charges x retained months x margin exceeds the
+offer cost.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    UI[Streamlit frontend] -->|REST / JSON| API[FastAPI backend]
-    API --> DB[(PostgreSQL)]
-    API --> ML[scikit-learn models]
-    API --> LLM[Gemini API + Google Search]
-    Boot[revpilot-bootstrap] -->|seed + train| DB
-    Boot --> ML
+    K[Kaggle] -->|revpilot-ingest| I[Ingest: clean, map, summarise]
+    I --> DB[(PostgreSQL)]
+    DB --> S[Services: economics, optimizer, what-if, forecast, actions]
+    DB --> M[Scoring models]
+    S --> API[FastAPI]
+    M --> API
+    API --> AI[Gemini: marketing plan, analyst tools, research]
+    API --> UI[Streamlit]
 ```
 
-| Layer | Location | Notes |
-| --- | --- | --- |
-| Frontend | `frontend/`, `src/revpilot/ui/` | Streamlit pages; talks to the backend only over HTTP |
-| API | `src/revpilot/api/` | FastAPI, typed request/response models, OpenAPI docs at `/docs` |
-| Analytics | `src/revpilot/analytics/` | GTM metric definitions as pure, tested functions |
-| ML | `src/revpilot/ml/` | Segmentation, lead scoring, training CLI |
-| AI | `src/revpilot/ai/` | Gemini client, prompts, schemas, caching, Markdown/PDF export |
-| Data | `src/revpilot/db/`, `src/revpilot/data/`, `migrations/` | SQLAlchemy 2.0 models, Alembic migrations, synthetic data generator |
+* Raw data is loaded once into canonical tables (`gtm_leads`, `gtm_account_months`) with
+  precomputed monthly summaries (`gtm_monthly`, `gtm_segment_monthly`). Requests run SQL aggregates,
+  never full-table loads. Postgres loads use `COPY` (112k sales rows in about a second).
+* The same analytics code serves every funnel dataset; channel, account and revenue labels come from
+  the dataset registry (e.g. Olist "MQL", "seller", "Seller GMV").
+* Model scores are precomputed into `entity_scores`, so action lists are plain SQL queries.
 
-### Data model
-
-```mermaid
-erDiagram
-    companies ||--o{ leads : "enters funnel as"
-    leads ||--o| subscriptions : "converts to"
-    companies {
-        int id
-        string industry
-        int employee_count
-        string size_band
-        numeric annual_revenue_usd
-        string country
-        string region
-    }
-    leads {
-        int id
-        string channel
-        date created_on
-        int website_visits
-        int email_opens
-        int content_downloads
-        bool demo_requested
-        bool trial_started
-        bool converted
-        date converted_on
-    }
-    subscriptions {
-        int id
-        string plan
-        numeric mrr_usd
-        date started_on
-        date churned_on
-    }
-    marketing_spend {
-        date month
-        string channel
-        numeric spend_usd
-    }
-    ai_reports {
-        int id
-        string kind
-        json input
-        json output
-        json sources
-        string model
-        int input_tokens
-        int output_tokens
-    }
-```
-
-## Design decisions
-
-These are the choices worth discussing in an interview.
-
-**Synthetic data with known patterns.** No public dataset combines firmographics,
-engagement, conversions, subscriptions and marketing spend for one business. The
-generator (`src/revpilot/data/synthetic.py`) simulates two years of a B2B SaaS funnel in
-which a hidden buying intent drives engagement, engagement drives conversion, channels
-differ in lead quality and cost, and churn depends on plan and engagement. Tests check that
-these patterns exist, so the models have real signal to find. The same seed always gives
-the same data.
-
-**Lead scoring avoids label leakage.** A lead created last week that hasn't converted
-isn't a "no" yet. The model trains only on leads older than the 90-day conversion window,
-and it is validated on a time-based split: train on the past, test on the following months,
-with the split on a date boundary so no day appears in both sets.
-
-**Explainability over a small accuracy gain.** Logistic regression is served because its
-log-odds break down exactly into per-feature contributions. Sales reps see "Trial started
-+17 pts, Manufacturing −4 pts". A gradient-boosting benchmark is trained alongside it and
-its AUC is reported, so the trade-off is visible. On the demo data the linear model wins
-(AUC 0.79 vs 0.73; the top 10% of scores convert at 3.3x the average).
-
-**Scores sales teams understand.** Each lead has a calibrated conversion probability and a
-0-100 score, which is its percentile among historical leads. A score of 90 means "better
-than 90% of leads".
-
-**Segments get business names.** K-Means picks k by silhouette score. Each cluster is then
-named from its centroid (spend vs engagement): *High-value*, *At-risk high-value*, *Likely
-to convert*, *Potential*, *Low-engagement*. Duplicates are labelled by relative company size.
-Employee count and revenue are merged into one size feature so size isn't counted twice.
-
-**Uploads fail softly.** Uploaded CSVs are validated row by row. Bad rows are skipped and
-listed ("Row 5: employee_count is not a number") instead of rejecting the whole file.
-Common header names such as *Company Size* or *Revenue* are accepted.
-
-**LLM output is treated as untrusted.** Every AI response must match a Pydantic JSON
-schema. Business rules the schema can't express are checked in code, for example that
-channel budgets add up to the user's budget (they are rescaled with a warning if not). User
-input is fenced in tags, and the prompt tells the model to treat it as data. Prices are
-never invented: the prompt requires "Not public" when a price isn't published.
-
-**AI that costs little.** Identical requests within 24 hours are served from the
-`ai_reports` table. AI endpoints are rate-limited per client IP. Tokens and latency are
-logged and stored per report. Transient errors are retried with backoff. If the API key's
-tier doesn't include Search grounding, the request falls back to an ungrounded answer and
-the report says so.
-
-**The strategy uses the company's own data.** The strategy generator receives per-channel
-CAC, conversion and LTV from the dashboard's metrics engine, so its channel mix rests on
-the company's real economics, not generic advice.
+| Layer | Location |
+| --- | --- |
+| Ingest | `src/revpilot/ingest/` (Kaggle download, per-dataset cleaning, canonical builders) |
+| Services | `src/revpilot/services/` (analytics, assumptions, decisions, forecast, models) |
+| Models | `src/revpilot/ml/` (generic explainable scoring, segmentation, legacy demo model) |
+| AI | `src/revpilot/ai/` (Gemini client with tool calling, marketing plan, analyst, research) |
+| API | `src/revpilot/api/` (FastAPI routes, OpenAPI docs at `/docs`) |
+| Frontend | `frontend/` (`Home.py` navigation, pages in `views/`), helpers in `src/revpilot/ui/` |
 
 ## Getting started
 
-### Option A: everything in Docker (recommended)
+### Docker (recommended)
 
 ```bash
-cp .env.example .env          # optionally add GEMINI_API_KEY
+cp .env.example .env          # optional: GEMINI_API_KEY for AI features
 docker compose up --build -d
 ```
 
-The first start runs migrations, loads demo data and trains the lead scoring model.
+The first start migrates the database, downloads the three Kaggle datasets (~45 MB), loads them and
+trains the models (a few minutes). Later starts skip what's done.
 
 * App: http://localhost:8501
 * API docs: http://localhost:8000/docs
 
-### Option B: local Python (for development)
+### Local development
 
 Requires Python 3.12+ and Docker (for Postgres only).
 
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+python -m venv .venv && .venv\Scripts\activate      # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env
-
-docker compose up -d db        # Postgres on localhost:5433
-alembic upgrade head           # create tables
-revpilot-bootstrap             # load demo data + train the model
-
-uvicorn revpilot.api.main:app --reload      # API on :8000
-streamlit run frontend/Home.py              # UI on :8501
+docker compose up -d db          # Postgres on localhost:5433
+alembic upgrade head
+revpilot-bootstrap               # demo + real data + models
+uvicorn revpilot.api.main:app --reload
+streamlit run frontend/Home.py
 ```
 
-Postgres is exposed on port **5433** so it doesn't clash with a locally installed Postgres.
+| Command | Purpose |
+| --- | --- |
+| `revpilot-bootstrap` | First-start setup; safe to run on every start |
+| `revpilot-ingest [olist xeducation telco demo]` | (Re)load datasets and retrain their models |
+| `revpilot-ingest --no-download` | Use only files already in `data/raw` (offline) |
+| `revpilot-seed --reset` | Regenerate the synthetic demo |
 
-### Enabling AI features
-
-1. Create a free key at https://aistudio.google.com/apikey.
-2. Set `GEMINI_API_KEY` in `.env` and restart the API (`docker compose up -d` or uvicorn).
-
-On the free tier, Google Search grounding is not available. Market research then falls
-back to the model's own knowledge and labels the report "Not web-grounded". With a paid
-key, reports include live sources.
-
-### CLI commands
-
-```bash
-revpilot-bootstrap                       # idempotent: seed if empty, train if no model
-revpilot-seed --reset                    # replace data with fresh demo data
-revpilot-seed --leads 20000 --seed 7     # bigger dataset, different random seed
-revpilot-seed --no-db --csv-dir data/generated   # CSV export only
-revpilot-train                           # retrain the lead scoring model from the database
-```
+Set `INGEST_REAL_DATA=false` to run on demo data only. AI features need a free Gemini key from
+https://aistudio.google.com/apikey; everything else works without one.
 
 ## API
 
-All features are REST endpoints (full schema at `/docs`):
-
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/health` | Liveness and database check |
-| GET | `/api/v1/overview` | Dataset summary |
-| POST | `/api/v1/segmentation/upload` | Segment an uploaded CSV (`?k=` optional) |
-| POST | `/api/v1/segmentation/database` | Segment the database's customers |
-| GET | `/api/v1/segmentation/sample.csv` | Demo customers in upload format |
-| GET | `/api/v1/leads/open` | Open pipeline, scored and explained, best first |
-| POST | `/api/v1/leads/score` | Score up to 1,000 new leads |
-| GET | `/api/v1/leads/model` | Model metrics, lift table, top coefficients |
-| POST | `/api/v1/leads/model/retrain` | Retrain on the latest data |
-| GET | `/api/v1/metrics/dashboard` | KPIs, monthly series, channel breakdown (`start`, `end`, `channels`, `gross_margin`) |
-| POST | `/api/v1/ai/market-research` | Generate (or fetch cached) market research |
-| POST | `/api/v1/ai/strategy` | Generate a GTM strategy |
-| GET | `/api/v1/ai/reports` | Report history |
-| GET | `/api/v1/ai/reports/{id}/export?format=md\|pdf` | Download a report |
-
-## Metric definitions
-
-| Metric | Definition |
-| --- | --- |
-| CAC | Marketing spend / new customers in the period |
-| LTV | ARPA × gross margin / monthly churn rate |
-| LTV:CAC | 3x or more is the usual SaaS benchmark |
-| Conversion rate | Leads created in the period that converted |
-| Churn rate | Customers lost in a month / customers active at its start, averaged |
-| Revenue growth | MRR at period end vs MRR just before it |
-| ROI | (New customers × LTV − spend) / spend |
-| Payback | CAC / (ARPA × gross margin), in months |
+| GET | `/api/v1/datasets` | Loaded datasets, provenance, quality notes, assumptions |
+| PUT / DELETE | `/api/v1/datasets/{key}/assumptions` | Change (range-validated) or reset assumptions |
+| GET | `/api/v1/metrics/overview?dataset=` | Revenue, accounts, churn, segments (+ Olist operations) |
+| GET | `/api/v1/marketing/performance?dataset=` | Channel economics with per-field provenance |
+| POST | `/api/v1/decisions/budget` | Optimized budget split with projections |
+| POST | `/api/v1/decisions/what-if` | Scenario vs current trajectory |
+| GET | `/api/v1/decisions/actions` | Ranked retention and lead actions |
+| GET | `/api/v1/forecast?dataset=` | P10/P50/P90 forecast with backtest |
+| GET / POST | `/api/v1/scoring/{leads,churn}/...` | Model info, stored scores, score new rows, churn drivers |
+| POST | `/api/v1/marketing/evidence` | The facts and allocation the AI would get (no AI call) |
+| POST / GET | `/api/v1/marketing/plans` | Generate / list marketing plans; `/export?format=pdf` |
+| POST | `/api/v1/analyst/ask` | AI Analyst with tool trace |
 
 ## Quality
 
 ```bash
-pytest                 # 85 tests on in-memory SQLite, no database or API key needed
-ruff check . && ruff format --check .
-mypy
-python scripts/smoke_test.py       # against a running API
-python scripts/ui_smoke_test.py    # renders every Streamlit page against a running API
+pytest                              # 165 tests, no database, API key or Kaggle access needed
+ruff check . && ruff format --check . && mypy
+python scripts/smoke_test.py        # 18 checks against a running API
+python scripts/ui_smoke_test.py     # renders every page
 ```
 
-* Unit tests cover metric definitions against hand-calculated numbers, data-generator
-  invariants, validation edge cases, model leakage checks, explanation additivity, and the
-  AI pipeline with a fake LLM and a mocked Gemini SDK (retries, fallback, citations).
-* CI (GitHub Actions) runs lint, type checks and tests with an 80% coverage floor on Python
-  3.12 and 3.13. It then migrates a real Postgres, checks no migration is missing, bootstraps,
-  starts the API, runs both smoke tests, checks migrations downgrade cleanly, and builds the
-  Docker image.
+* Economics are tested against a hand-built dataset with hand-calculated churn, activation, LTV,
+  CAC, ROI and break-even cost per lead.
+* The optimizer is tested for exact totals, caps, best-first filling and honest warnings; the
+  forecast for ordered, widening bands and backtest accuracy; models for out-of-fold scoring and
+  learning planted signals.
+* AI features are tested with a fake LLM and a faked Gemini SDK: evidence IDs, untraceable figures,
+  missing plan phases, caching, export, and the tool-calling loop.
+* CI runs all of this on Python 3.12 and 3.13, then downloads the real datasets into Postgres,
+  checks they loaded, and runs both smoke tests.
 
-## Deploy (free tier)
+## Deploy
 
-1. **Database:** create a free Postgres on [Neon](https://neon.tech) and copy its connection
-   string.
-2. **App:** push this repo to GitHub. In [Render](https://render.com), choose *New → Blueprint*
-   and select the repo. `render.yaml` creates two services from the same Docker image.
-3. Set the environment variables Render asks for:
-   * `revpilot-api`: `DATABASE_URL` (Neon URL), `GEMINI_API_KEY`, `CORS_ORIGINS` (the app's URL)
-   * `revpilot-app`: `API_BASE_URL` and `PUBLIC_API_URL` (the API's URL)
-4. On first start the API migrates, seeds demo data and trains the model by itself.
-5. Check the deployment: `python scripts/smoke_test.py --base-url https://<your-api>.onrender.com`
+`render.yaml` defines the API and app services; use a free [Neon](https://neon.tech) Postgres for
+`DATABASE_URL`. The first start downloads and loads the data. On very small instances set
+`INGEST_REAL_DATA=false` or load the data from your machine with `revpilot-ingest` pointed at the
+hosted database.
 
-Free Render services sleep when idle, so the first request after a while takes about a minute.
+## Limitations
 
-## Project structure
-
-```
-├── frontend/                Streamlit entry point and pages
-├── migrations/              Alembic migrations
-├── scripts/                 API and UI smoke tests
-├── src/revpilot/
-│   ├── ai/                  Gemini client, prompts, schemas, caching, export
-│   ├── analytics/           GTM metrics engine
-│   ├── api/                 FastAPI app, dependencies, routes
-│   ├── data/                synthetic data generator, seeding, table loading
-│   ├── db/                  SQLAlchemy models and sessions
-│   ├── ml/                  segmentation, lead scoring, training
-│   ├── ui/                  shared Streamlit helpers
-│   ├── bootstrap.py         first-start setup
-│   └── config.py            settings from environment variables
-├── tests/
-├── docker-compose.yml
-├── Dockerfile
-└── render.yaml
-```
-
-## Limitations and next steps
-
-* The demo runs on synthetic data. Connecting a CRM (HubSpot or Salesforce) would replace
-  the generator with real leads.
-* No user accounts yet. Multi-tenant auth would scope data and reports per company.
-* The rate limiter is in-memory per process. A multi-instance deployment would move it to
-  Redis or the API gateway.
-* Model versioning is a single file. A registry such as MLflow would track model history
-  and allow rollback.
+* Spend and margins are assumptions for the real datasets; results are only as good as those inputs
+  (which is why break-even cost per lead is shown).
+* Retention-play effects are associations, not experiments. Test offers on a sample first.
+* X Education has no dates, so lead recency and channel scale can't be measured.
+* No user accounts: assumptions are shared by everyone using one deployment.
+* The AI rate limiter is per process; a multi-instance deployment would move it to Redis.
 
 ## License
 
-MIT
+MIT (code). Datasets keep their own licences, listed above.

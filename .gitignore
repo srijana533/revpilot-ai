@@ -29,3 +29,6 @@ artifacts/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Agent workflow scratch files
+.agents/

@@ -44,7 +44,6 @@ revpilot-seed = "revpilot.data.seed:main"
 revpilot-train = "revpilot.ml.train:main"
 revpilot-bootstrap = "revpilot.bootstrap:main"
 revpilot-ingest = "revpilot.ingest.load:main"
-revpilot-ingest = "revpilot.ingest.load:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -67,7 +66,12 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"frontend/**" = ["E501"]  # long user-facing copy strings read better unbroken
+# Long user-facing copy reads better unbroken; ℹ, ×, – are intentional UI characters.
+"frontend/**" = ["E501", "RUF001"]
+# Prompts, tool descriptions and CSS are prose; splitting them mid-sentence hurts review.
+"src/revpilot/ai/marketing.py" = ["E501"]
+"src/revpilot/ai/analyst.py" = ["E501"]
+"src/revpilot/ui/common.py" = ["E501", "RUF001"]
 
 [tool.mypy]
 python_version = "3.12"
