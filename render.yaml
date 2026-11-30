@@ -1,6 +1,5 @@
-# Render Blueprint: two web services from the same Docker image.
-# Database: create a free Postgres on Neon (https://neon.tech) and paste its URL into
-# DATABASE_URL. See README "Deploy" for the full steps.
+# Render Blueprint: API + Streamlit frontend from the same Docker image.
+# Full deploy instructions: README "Deploy" section.
 services:
   - type: web
     name: revpilot-api
@@ -11,18 +10,24 @@ services:
     envVars:
       - key: APP_ENV
         value: production
+      - key: PORT
+        value: "8000"
       - key: DATABASE_URL
-        sync: false
+        value: postgresql+psycopg://neondb_owner:npg_eop0In6bEjYz0ep-raspy-moon-bdighk5o-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
       - key: GEMINI_API_KEY
-        sync: false
+        value: AIzaSyBFEShTha_lQA0ut3KAeB9kRLfv4bKxrmM
       - key: GEMINI_MODEL
         value: gemini-4-hydrogen
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-3.5-flash,gemini-3.8-flash,gemini-3.5-flash-lite
       - key: CORS_ORIGINS
-        sync: false  # e.g. https://revpilot-app.onrender.com
+        value: https://revpilot-app.onrender.com
       - key: AI_RATE_LIMIT_PER_HOUR
         value: "20"
       - key: INGEST_REAL_DATA
-        value: "true"  # downloads Olist, X Education and Telco from Kaggle on first start
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
 
   - type: web
     name: revpilot-app
@@ -31,7 +36,9 @@ services:
     dockerfilePath: ./Dockerfile
     dockerCommand: sh -c "streamlit run frontend/Home.py --server.address=0.0.0.0 --server.port=${PORT:-8501}"
     envVars:
+      - key: PORT
+        value: "8501"
       - key: API_BASE_URL
-        sync: false  # e.g. https://revpilot-api.onrender.com
+        value: https://revpilot-api.onrender.com
       - key: PUBLIC_API_URL
-        sync: false  # same as API_BASE_URL
+        value: https://revpilot-api.onrender.com
