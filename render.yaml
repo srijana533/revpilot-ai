@@ -13,7 +13,7 @@ services:
       - key: APP_ENV
         value: production
       - key: DATABASE_URL
-        value: postgresql+psycopg://neondb_owner:npg_eop0In6bEjYz0ep-raspy-moon-bdighk5o-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+        value: postgresql+psycopg://neondb_owner:npg_eop0In6bEjYz0ep@raspy-moon-bdighk5o-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
       - key: GEMINI_API_KEY
         value: AIzaSyBFEShTha_lQA0ut3KAeB9kRLfv4bKxrmM
       - key: GEMINI_MODEL
