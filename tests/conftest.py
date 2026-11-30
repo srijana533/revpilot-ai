@@ -24,6 +24,18 @@ from revpilot.ml.lead_scoring import LeadScoringModel, train
 from revpilot.services.models import train_all
 
 
+@pytest.fixture(autouse=True)
+def _reset_search_block() -> Iterator[None]:
+    """Search refusal is remembered process-wide; don't let one test affect the next."""
+    from revpilot.ai.client import reset_model_blocks, reset_search_block
+
+    reset_search_block()
+    reset_model_blocks()
+    yield
+    reset_search_block()
+    reset_model_blocks()
+
+
 @pytest.fixture(scope="session")
 def small_dataset() -> FunnelTables:
     return generate(n_leads=2_000, months=12, seed=123)

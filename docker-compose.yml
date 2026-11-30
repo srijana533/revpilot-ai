@@ -23,6 +23,7 @@ services:
       CORS_ORIGINS: http://localhost:8501
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+      GEMINI_FALLBACK_MODELS: ${GEMINI_FALLBACK_MODELS:-gemini-3.5-flash,gemini-3.8-flash,gemini-3.5-flash-lite}
       GEMINI_USE_SEARCH: ${GEMINI_USE_SEARCH:-true}
       INGEST_REAL_DATA: ${INGEST_REAL_DATA:-true}
       KAGGLE_USERNAME: ${KAGGLE_USERNAME:-}

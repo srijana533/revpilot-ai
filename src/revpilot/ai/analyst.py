@@ -23,7 +23,9 @@ data by calling the tools, which run real calculations on the database.
 
 Rules:
 - Every number in your answer must come from a tool result. If the tools can't answer
-  part of the question, say so plainly instead of estimating.
+  part of the question, say so plainly instead of estimating. Don't invent thresholds or
+  definitions; use the definitions and field notes the tools return.
+- Never recommend investing in channels marked actionable=false or suspicious=true.
 - Say which values are actual data, assumptions or estimates/projections; tool results
   include provenance fields and notes. Mention the dataset and its currency.
 - Prefer one or two focused tool calls. Call list_datasets first if unsure which dataset
@@ -70,11 +72,20 @@ def _compact_channels(econ: dict[str, Any]) -> dict[str, Any]:
         "low_volume",
         "suspicious",
     )
+    not_buyable = {"unknown", "other", "other (small sources)"}
     return {
         "dataset": econ["dataset"],
         "currency": econ["currency"],
         "window": econ["window"],
-        "channels": [{k: c.get(k) for k in keys} for c in econ["channels"]],
+        "channels": [
+            {k: c.get(k) for k in keys} | {"actionable": c["channel"].lower() not in not_buyable}
+            for c in econ["channels"]
+        ],
+        "field_notes": {
+            "actionable": "False for unrecorded sources (unknown/other): budget can't be directed "
+            "to them, so never recommend investing in them.",
+            "suspicious": "True when the conversion rate looks like a recording artefact.",
+        },
         "totals": econ["totals"],
         "provenance": econ["provenance"],
         "assumptions_used": econ["assumptions_used"],
@@ -210,16 +221,28 @@ def build_tools(engine: Engine) -> tuple[list[ToolSpec], dict[str, Callable[...,
         }
 
     def lead_pipeline() -> Any:
-        section = decisions.action_centre(engine, "leads", limit=10)["sections"].get("leads")
+        section = decisions.action_centre(engine, "leads", limit=100_000)["sections"].get("leads")
         if section is None:
             raise ValueError("No lead scoring model is loaded (needs the xeducation dataset)")
+        grade_counts: dict[str, int] = {}
+        for item in section["items"]:
+            grade_counts[item["grade"]] = grade_counts.get(item["grade"], 0) + 1
         return {
             k: section[k] for k in ("currency", "summary", "value_basis", "notes", "total_open")
         } | {
+            "definitions": {
+                "call_now": "Open leads graded A or B: scoring in the top 40% of all leads "
+                "(score = percentile of enrolment probability). Grade A (top 20%) = call within "
+                "24 hours; grade B = call this week. Not a probability threshold.",
+                "expected_enrolments_from_calls": "Sum of the enrolment probabilities of those leads.",
+                "expected_value_from_calls": "Expected enrolments x revenue per enrolment x gross "
+                "margin. Revenue and margin are assumptions, so this is an estimate.",
+            },
+            "grade_counts": grade_counts,
             "top_leads": [
                 {k: i[k] for k in ("label", "probability", "grade", "action", "why")}
                 for i in section["items"][:10]
-            ]
+            ],
         }
 
     def marketplace_operations() -> Any:

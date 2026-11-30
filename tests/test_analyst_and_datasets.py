@@ -50,11 +50,11 @@ def test_gemini_tool_loop_executes_calls(olist_engine: Engine, monkeypatch) -> N
     ]
     seen = []
 
-    def fake_generate(contents, config):  # type: ignore[no-untyped-def]
+    def fake_request(contents, config, **_kwargs):  # type: ignore[no-untyped-def]
         seen.append(len(contents))
-        return responses.pop(0)
+        return responses.pop(0), "gemini-test"
 
-    monkeypatch.setattr(client, "_generate_raw", fake_generate)
+    monkeypatch.setattr(client, "_request", fake_request)
     specs, funcs = build_tools(olist_engine)
     answer = client.answer_with_tools(
         system="s", question="q", tools=specs, execute=lambda n, a: funcs[n](**a)

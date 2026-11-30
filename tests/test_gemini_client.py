@@ -48,9 +48,11 @@ class FakeModels:
     def __init__(self, outcomes: list[Any]) -> None:
         self.outcomes = outcomes
         self.configs: list[Any] = []
+        self.models_called: list[str] = []
 
     def generate_content(self, *, model: str, contents: str, config: Any) -> Any:
         self.configs.append(config)
+        self.models_called.append(model)
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
@@ -62,8 +64,10 @@ def no_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(client_module.time, "sleep", lambda _: None)
 
 
-def make_client(outcomes: list[Any]) -> tuple[GeminiClient, FakeModels]:
-    client = GeminiClient(api_key="test-key", model="gemini-test")
+def make_client(
+    outcomes: list[Any], fallback: tuple[str, ...] = ()
+) -> tuple[GeminiClient, FakeModels]:
+    client = GeminiClient(api_key="test-key", model="gemini-test", fallback_models=fallback)
     models = FakeModels(outcomes)
     client._client = SimpleNamespace(models=models)  # type: ignore[assignment]
     return client, models
@@ -127,7 +131,7 @@ def test_falls_back_to_ungrounded_when_search_is_not_allowed() -> None:
     assert result.data.answer == "42"
     assert models.configs[0].tools and models.configs[1].tools is None
     assert result.grounded is False
-    assert any("grounding was unavailable" in w for w in result.warnings)
+    assert any("grounding isn't available" in w for w in result.warnings)
 
 
 @pytest.mark.parametrize(
@@ -150,3 +154,76 @@ def test_invalid_json_is_an_upstream_error() -> None:
     client, _ = make_client([response(text='{"wrong": 1}')])
     with pytest.raises(AIUpstreamError, match="incomplete"):
         call(client, use_search=False)
+
+
+def test_busy_model_falls_back_to_next_model() -> None:
+    client, models = make_client([api_error(503)] * 2 + [response()], fallback=("backup-model",))
+    result = call(client, use_search=False)
+    # Two tries on a busy model when there's a fallback, then move on.
+    assert models.models_called == ["gemini-test"] * 2 + ["backup-model"]
+    assert result.model == "backup-model"
+    assert any("busy" in w for w in result.warnings)
+
+
+def test_quota_exhausted_skips_to_next_model_without_retrying() -> None:
+    client, models = make_client([api_error(429), response()], fallback=("backup-model",))
+    call(client, use_search=False)
+    assert models.models_called == ["gemini-test", "backup-model"]
+
+
+def test_search_refusal_is_remembered() -> None:
+    client, models = make_client([api_error(429), response(), response()])
+    first = call(client)
+    assert models.configs[0].tools and models.configs[1].tools is None
+    second = call(client)  # no second failed attempt with search
+    assert models.configs[2].tools is None
+    assert any("paid Gemini tier" in w for w in first.warnings + second.warnings)
+
+
+def test_overall_deadline_stops_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = iter([0.0, 0.0, 1000.0, 1000.0, 1000.0])
+    monkeypatch.setattr(client_module.time, "monotonic", lambda: next(clock, 1000.0))
+    client, _ = make_client([api_error(503)] * 5)
+    with pytest.raises(AIUpstreamError, match="didn't answer in time"):
+        call(client, use_search=False)
+
+
+def test_network_timeout_is_retried() -> None:
+    import httpx
+
+    client, models = make_client([httpx.ReadTimeout("slow"), response()])
+    assert call(client, use_search=False).data.answer == "42"
+    assert len(models.configs) == 2
+
+
+def daily_quota_error() -> errors.APIError:
+    body = {
+        "error": {
+            "code": 429,
+            "message": "quota",
+            "status": "RESOURCE_EXHAUSTED",
+            "details": [
+                {"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]},
+                {"retryDelay": "74654s"},
+            ],
+        }
+    }
+    return errors.APIError(429, body)
+
+
+def test_exhausted_model_is_skipped_on_later_calls() -> None:
+    client, models = make_client(
+        [daily_quota_error(), response(), response()], fallback=("backup",)
+    )
+    call(client, use_search=False)
+    call(client, use_search=False)
+    assert models.models_called == ["gemini-test", "backup", "backup"]
+    assert client_module._retry_after(daily_quota_error()) == 74654
+
+
+def test_all_models_out_of_quota_gives_clear_message() -> None:
+    client, _ = make_client([daily_quota_error(), daily_quota_error()], fallback=("backup",))
+    with pytest.raises(AIRateLimitedError):
+        call(client, use_search=False)
+    with pytest.raises(AIRateLimitedError, match="quota for today"):
+        call(client, use_search=False)  # no request made: every model is known to be blocked

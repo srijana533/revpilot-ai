@@ -66,6 +66,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# Live diagnostic scripts print long report lines.
+"scripts/ai_live_*.py" = ["E501"]
 # Long user-facing copy reads better unbroken; ℹ, ×, – are intentional UI characters.
 "frontend/**" = ["E501", "RUF001"]
 # Prompts, tool descriptions and CSS are prose; splitting them mid-sentence hurts review.

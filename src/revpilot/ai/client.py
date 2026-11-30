@@ -20,6 +20,71 @@ logger = logging.getLogger(__name__)
 
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 3
+# Once Search grounding is refused (free tier), skip it for a while instead of paying
+# for a failed request every time. Process-wide, because clients are created per request.
+SEARCH_RETRY_AFTER_SECONDS = 3600
+_search_blocked_until = 0.0
+
+
+def search_available() -> bool:
+    return time.monotonic() >= _search_blocked_until
+
+
+def block_search() -> None:
+    global _search_blocked_until
+    _search_blocked_until = time.monotonic() + SEARCH_RETRY_AFTER_SECONDS
+
+
+def reset_search_block() -> None:
+    global _search_blocked_until
+    _search_blocked_until = 0.0
+
+
+class _SearchRefusedError(Exception):
+    pass
+
+
+# Models whose quota is exhausted are skipped until the time Google says to retry, so a
+# used-up daily quota doesn't cost a failed request (and seconds) on every call.
+_model_blocked_until: dict[str, float] = {}
+MINUTE_QUOTA_COOLDOWN = 60.0
+DAILY_QUOTA_COOLDOWN = 3600.0  # used when the error doesn't say when to retry
+
+
+def model_available(model: str) -> bool:
+    return time.monotonic() >= _model_blocked_until.get(model, 0.0)
+
+
+def _block_model(model: str, exc: Any) -> None:
+    seconds = _retry_after(exc)
+    if seconds is None:
+        daily = "PerDay" in str(getattr(exc, "details", ""))
+        seconds = DAILY_QUOTA_COOLDOWN if daily else MINUTE_QUOTA_COOLDOWN
+    _model_blocked_until[model] = time.monotonic() + seconds
+    logger.warning("Gemini model %s is out of quota; skipping it for %.0f s", model, seconds)
+
+
+def _retry_after(exc: Any) -> float | None:
+    details = getattr(exc, "details", None)
+    if not isinstance(details, dict):
+        return None
+    for item in details.get("error", {}).get("details", []):
+        delay = str(item.get("retryDelay", ""))
+        if delay.endswith("s"):
+            try:
+                return float(delay[:-1])
+            except ValueError:
+                return None
+    return None
+
+
+def reset_model_blocks() -> None:
+    _model_blocked_until.clear()
+
+
+def _is_transport_error(exc: Exception) -> bool:
+    """Timeouts and connection errors from the HTTP library (httpx / httpx2)."""
+    return type(exc).__module__.split(".")[0] in {"httpx", "httpx2", "httpcore"}
 
 
 class AIError(Exception):
@@ -108,8 +173,30 @@ class LLMClient(Protocol):
     ) -> ToolAnswer: ...
 
 
+SEARCH_UNAVAILABLE_WARNING = (
+    "Google Search grounding isn't available for this API key (it needs a paid Gemini tier), "
+    "so this answer uses the model's own knowledge and has no live sources. Verify facts such "
+    "as pricing before relying on them."
+)
+
+
 class GeminiClient:
-    def __init__(self, api_key: str, model: str, timeout_seconds: int = 120) -> None:
+    """Gemini with retries, model fallback, an overall deadline and Search fallback.
+
+    A busy model (503/504/timeouts) is retried with backoff, then the next model in
+    `fallback_models` is tried. A model whose quota is exhausted (429) or that doesn't exist
+    for this key (404) is skipped straight away.
+    """
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        timeout_seconds: int = 120,
+        fallback_models: tuple[str, ...] = (),
+        total_timeout_seconds: int = 280,
+        retry_delay: float = 2.0,
+    ) -> None:
         from google import genai
         from google.genai import types
 
@@ -118,6 +205,9 @@ class GeminiClient:
             api_key=api_key, http_options=types.HttpOptions(timeout=timeout_seconds * 1000)
         )
         self.model = model
+        self.fallback_models = tuple(m for m in fallback_models if m and m != model)
+        self.total_timeout_seconds = total_timeout_seconds
+        self.retry_delay = retry_delay
 
     def _config(self, system: str, schema: type[BaseModel], use_search: bool):  # type: ignore[no-untyped-def]
         types = self._types
@@ -129,58 +219,98 @@ class GeminiClient:
             temperature=0.4,
         )
 
-    def _call(self, system: str, prompt: str, schema: type[BaseModel], use_search: bool):  # type: ignore[no-untyped-def]
+    def _request(
+        self,
+        contents: Any,
+        config: Any,
+        *,
+        models: tuple[str, ...] | None = None,
+        search: bool = False,
+        deadline: float | None = None,
+    ) -> tuple[Any, str]:
+        """Return (response, model used). Raises AIError subclasses or _SearchRefusedError."""
         from google.genai import errors
 
-        delay = 2.0
-        for attempt in range(1, MAX_ATTEMPTS + 1):
-            try:
-                return self._client.models.generate_content(
-                    model=self.model,
-                    contents=prompt,
-                    config=self._config(system, schema, use_search),
-                )
-            except errors.APIError as exc:
-                retryable = exc.code in RETRYABLE_STATUS
-                logger.warning(
-                    "Gemini call failed (attempt %s/%s, status %s): %s",
-                    attempt,
-                    MAX_ATTEMPTS,
-                    exc.code,
-                    exc.message,
-                )
-                if not retryable or attempt == MAX_ATTEMPTS:
-                    raise
-                time.sleep(delay)
-                delay *= 2
-        raise AssertionError("unreachable")
+        deadline = deadline or time.monotonic() + self.total_timeout_seconds
+        last: Exception | None = None
+        candidates = models or (self.model, *self.fallback_models)
+        usable = [m for m in candidates if model_available(m)]
+        if not usable:
+            raise AIRateLimitedError(
+                "The Gemini free-tier quota for today is used up for every configured model. "
+                "It resets daily; try again later or use a paid API key."
+            )
+        for index, model in enumerate(usable):
+            delay = self.retry_delay
+            # With another model to fall back on, don't spend long on a busy one.
+            attempts = MAX_ATTEMPTS if index == len(usable) - 1 else 2
+            for attempt in range(1, attempts + 1):
+                if time.monotonic() > deadline:
+                    raise AIUpstreamError(
+                        "The AI model is busy and didn't answer in time. Please try again in "
+                        "a few minutes."
+                    )
+                try:
+                    response = self._client.models.generate_content(
+                        model=model, contents=contents, config=config
+                    )
+                    return response, model
+                except errors.APIError as exc:
+                    last = exc
+                    logger.warning(
+                        "Gemini %s failed (attempt %s/%s, status %s): %s",
+                        model, attempt, MAX_ATTEMPTS, exc.code, str(exc.message)[:160],
+                    )  # fmt: skip
+                    if search and exc.code in (400, 403, 429):
+                        raise _SearchRefusedError(str(exc.code)) from exc
+                    if exc.code == 429:
+                        _block_model(model, exc)
+                        break
+                    if exc.code == 404:
+                        break  # this model doesn't exist for this key; try the next
+                    if exc.code not in RETRYABLE_STATUS:
+                        raise _translate(exc) from exc
+                except Exception as exc:
+                    if not _is_transport_error(exc):
+                        raise
+                    last = exc
+                    logger.warning("Gemini %s network error (attempt %s): %s", model, attempt, exc)
+                if attempt < attempts:
+                    time.sleep(delay)
+                    delay *= 2
+            logger.warning("Gemini model %s unavailable; trying the next one", model)
+        if last is None:
+            raise AIUpstreamError("No Gemini model is configured.")
+        if isinstance(last, errors.APIError):
+            raise _translate(last) from last
+        raise AIUpstreamError("Couldn't reach the AI provider. Please retry.") from last
 
     def generate[T: BaseModel](
         self, *, system: str, prompt: str, schema: type[T], use_search: bool
     ) -> GenerationResult[T]:
-        from google.genai import errors
-
         warnings: list[str] = []
         started = time.perf_counter()
+        deadline = time.monotonic() + self.total_timeout_seconds
+        if use_search and not search_available():
+            use_search = False
+            warnings.append(SEARCH_UNAVAILABLE_WARNING)
         try:
-            response = self._call(system, prompt, schema, use_search)
-        except errors.APIError as exc:
-            if use_search and exc.code in (400, 403, 429):
-                # Free-tier keys can't use Search grounding; fall back so the
-                # feature still works, and label the result as ungrounded.
-                logger.warning("Search grounding unavailable (%s); retrying without it", exc.code)
-                warnings.append(
-                    "Google Search grounding was unavailable for this API key, so this report "
-                    "is based on the model's training data only and has no live sources. "
-                    "Verify facts such as pricing before relying on them."
-                )
-                use_search = False
-                try:
-                    response = self._call(system, prompt, schema, use_search)
-                except errors.APIError as retry_exc:
-                    raise _translate(retry_exc) from retry_exc
-            else:
-                raise _translate(exc) from exc
+            response, used = self._request(
+                prompt,
+                self._config(system, schema, use_search),
+                search=use_search,
+                deadline=deadline,
+            )
+        except _SearchRefusedError as exc:
+            logger.warning("Search grounding refused (%s); continuing without it", exc)
+            block_search()
+            warnings.append(SEARCH_UNAVAILABLE_WARNING)
+            use_search = False
+            response, used = self._request(
+                prompt, self._config(system, schema, False), deadline=deadline
+            )
+        if used != self.model:
+            warnings.append(f"{self.model} was busy, so this was generated by {used}.")
 
         latency_ms = int((time.perf_counter() - started) * 1000)
         text = response.text or ""
@@ -196,7 +326,7 @@ class GeminiClient:
         usage = response.usage_metadata
         result = GenerationResult(
             data=data,
-            model=self.model,
+            model=used,
             grounded=use_search and bool(sources),
             sources=sources,
             search_queries=queries,
@@ -218,23 +348,6 @@ class GeminiClient:
             len(sources),
         )
         return result
-
-    def _generate_raw(self, contents: list[Any], config: Any) -> Any:
-        from google.genai import errors
-
-        delay = 2.0
-        for attempt in range(1, MAX_ATTEMPTS + 1):
-            try:
-                return self._client.models.generate_content(
-                    model=self.model, contents=contents, config=config
-                )
-            except errors.APIError as exc:
-                if exc.code not in RETRYABLE_STATUS or attempt == MAX_ATTEMPTS:
-                    raise _translate(exc) from exc
-                logger.warning("Gemini tool call failed (status %s); retrying", exc.code)
-                time.sleep(delay)
-                delay *= 2
-        raise AssertionError("unreachable")
 
     def answer_with_tools(
         self,
@@ -263,8 +376,11 @@ class GeminiClient:
         calls: list[ToolCall] = []
         tokens_in = tokens_out = 0
         started = time.perf_counter()
+        deadline = time.monotonic() + self.total_timeout_seconds
+        models: tuple[str, ...] | None = None  # any model for the first turn, then stick to it
         for _ in range(max_rounds):
-            response = self._generate_raw(contents, config)
+            response, used = self._request(contents, config, models=models, deadline=deadline)
+            models = (used,)  # thought signatures in the history belong to this model
             usage = response.usage_metadata
             tokens_in += getattr(usage, "prompt_token_count", 0) or 0
             tokens_out += getattr(usage, "candidates_token_count", 0) or 0
@@ -272,7 +388,7 @@ class GeminiClient:
             if not requested:
                 return ToolAnswer(
                     text=response.text or "",
-                    model=self.model,
+                    model=models[0] if models else self.model,
                     calls=calls,
                     input_tokens=tokens_in,
                     output_tokens=tokens_out,
@@ -290,7 +406,7 @@ class GeminiClient:
         return ToolAnswer(
             text="I couldn't finish the analysis within the allowed number of steps. "
             "Try a narrower question.",
-            model=self.model,
+            model=models[0] if models else self.model,
             calls=calls,
             input_tokens=tokens_in,
             output_tokens=tokens_out,

@@ -13,7 +13,7 @@ from revpilot.config import get_settings
 
 API_BASE_URL = get_settings().api_base_url.rstrip("/")
 PUBLIC_API_URL = (get_settings().public_api_url or API_BASE_URL).rstrip("/")
-AI_TIMEOUT = 240  # seconds; grounded research can take a while
+AI_TIMEOUT = 320  # seconds; above the API's own 280 s AI deadline, so its message shows
 
 
 class APIError(Exception):

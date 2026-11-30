@@ -87,6 +87,8 @@ def llm_client_dep(settings: Settings = Depends(settings_dep)) -> LLMClient:
         api_key=settings.gemini_api_key.get_secret_value(),
         model=settings.gemini_model,
         timeout_seconds=settings.gemini_timeout_seconds,
+        fallback_models=settings.gemini_fallback_list,
+        total_timeout_seconds=settings.gemini_total_timeout_seconds,
     )
 
 

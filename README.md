@@ -215,7 +215,23 @@ python scripts/ui_smoke_test.py     # renders every page
   forecast for ordered, widening bands and backtest accuracy; models for out-of-fold scoring and
   learning planted signals.
 * AI features are tested with a fake LLM and a faked Gemini SDK: evidence IDs, untraceable figures,
-  missing plan phases, caching, export, and the tool-calling loop.
+  missing plan phases, caching, export, the tool-calling loop, model fallback and quota handling.
+* With a real key, `python scripts/ai_live_test.py` runs every AI feature against Gemini and saves
+  the responses to `artifacts/ai_live/`; `python scripts/ui_ai_check.py` renders the AI pages.
+
+### Gemini on the free tier
+
+Free-tier keys have small daily quotas per model, and popular models often return "busy" (503).
+The client copes with both:
+
+* **Busy models** get two retries, then the next model in `GEMINI_FALLBACK_MODELS` is tried. The
+  report records which model actually answered.
+* **Exhausted quotas (429)** are skipped until the reset time Google returns, so no request is
+  wasted on them. When every model is out of quota, the API says so plainly.
+* **Google Search grounding** needs a paid tier. After the first refusal it is skipped for an hour,
+  and reports are labelled "not web-grounded".
+* Each AI feature has an overall deadline (`GEMINI_TOTAL_TIMEOUT_SECONDS`, 280 s), so a request
+  never hangs.
 * CI runs all of this on Python 3.12 and 3.13, then downloads the real datasets into Postgres,
   checks they loaded, and runs both smoke tests.
 

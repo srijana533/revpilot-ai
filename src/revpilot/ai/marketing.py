@@ -374,10 +374,14 @@ NUMBER = re.compile(r"(?<![A-Za-z0-9])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(%|x\
 
 
 def _numbers_in_facts(facts: Facts) -> set[float]:
+    """Numbers in the facts, plus the complement of each percentage (46.1% -> 53.9%)."""
     known: set[float] = set()
     for f in facts.items:
-        for raw, _unit in NUMBER.findall(f["text"]):
-            known.add(round(float(raw.replace(",", "")), 1))
+        for raw, unit in NUMBER.findall(f["text"]):
+            value = round(float(raw.replace(",", "")), 1)
+            known.add(value)
+            if unit == "%" and 0 <= value <= 100:
+                known.add(round(100 - value, 1))
     return known
 
 

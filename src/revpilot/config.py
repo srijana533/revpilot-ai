@@ -33,10 +33,13 @@ class Settings(BaseSettings):
     # Generative AI
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-4-hydrogen"
+    # Tried in order when the main model is overloaded or out of quota.
+    gemini_fallback_models: str = "gemini-3.5-flash,gemini-3.8-flash,gemini-3.5-flash-lite"
     # Google Search grounding needs a paid Gemini tier; requests fall back to
     # ungrounded generation (clearly labelled) when it is unavailable.
     gemini_use_search: bool = True
-    gemini_timeout_seconds: int = Field(default=120, gt=0)
+    gemini_timeout_seconds: int = Field(default=150, gt=0)  # per HTTP request
+    gemini_total_timeout_seconds: int = Field(default=280, gt=0)  # per feature, all retries
     ai_cache_hours: int = Field(default=24, ge=0)
     ai_rate_limit_per_hour: int = Field(default=20, ge=1)
 
@@ -61,6 +64,10 @@ class Settings(BaseSettings):
 
     def model_path(self, module: str, dataset: str) -> Path:
         return self.model_dir / f"{module}_{dataset}.joblib"
+
+    @property
+    def gemini_fallback_list(self) -> tuple[str, ...]:
+        return tuple(m.strip() for m in self.gemini_fallback_models.split(",") if m.strip())
 
     @property
     def cors_origin_list(self) -> list[str]:
