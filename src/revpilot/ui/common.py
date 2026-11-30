@@ -10,6 +10,8 @@ import httpx
 import streamlit as st
 
 from revpilot.config import get_settings
+from revpilot.ui import theme
+from revpilot.ui.theme import C, section  # noqa: F401 - re-exported for pages
 
 API_BASE_URL = get_settings().api_base_url.rstrip("/")
 PUBLIC_API_URL = (get_settings().public_api_url or API_BASE_URL).rstrip("/")
@@ -72,8 +74,7 @@ def show_error(error: APIError) -> None:
 
 def setup_page(title: str, icon: str, caption: str) -> None:
     st.set_page_config(page_title=f"{title} · RevPilot AI", page_icon=icon, layout="wide")
-    st.title(f"{icon} {title}")
-    st.caption(caption)
+    theme.page_header(title, icon, caption)
 
 
 def require_data() -> None:
@@ -167,15 +168,14 @@ def metric(
 
 
 def legend() -> None:
-    st.caption(
-        "  ·  ".join(
-            f"{icon} **{label}**: {meaning.lower()}"
-            for icon, label, meaning in (
-                PROVENANCE[k]
-                for k in ("actual", "assumption", "estimate", "projection", "model", "ai")
-            )
+    """Provenance key as a row of chips (hover for the meaning)."""
+    chips = "".join(
+        f"<span class='rp-chip' title='{meaning}'>{icon} <b>{label}</b></span>"
+        for icon, label, meaning in (
+            PROVENANCE[k] for k in ("actual", "assumption", "estimate", "projection", "model", "ai")
         )
     )
+    st.markdown(f"<div class='rp-legend'>{chips}</div>", unsafe_allow_html=True)
 
 
 # --- Datasets ----------------------------------------------------------------------
@@ -229,24 +229,9 @@ def data_banner(dataset: dict[str, Any]) -> None:
             st.markdown(f"- {note}")
 
 
-def header(title: str, icon: str, caption: str) -> None:
-    st.title(f"{icon} {title}")
-    st.caption(caption)
-
-
-STYLE = """
-<style>
-[data-testid="stMetric"] { background: #f7f8fc; border: 1px solid #e6e8f0; border-radius: 10px; padding: 10px 14px; }
-[data-testid="stMetricLabel"] p { font-size: 0.85rem; }
-div[data-testid="stExpander"] details { border-radius: 10px; }
-.rp-card { border: 1px solid #e6e8f0; border-radius: 12px; padding: 14px 16px; background: #fff; margin-bottom: 8px; }
-.rp-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; margin-right: 4px; }
-.rp-data { background: #e7f6ec; color: #17663a; }
-.rp-ai { background: #eef0ff; color: #3b3fb6; }
-.rp-warn { background: #fff4e0; color: #8a5300; }
-</style>
-"""
+def header(title: str, icon: str, caption: str, eyebrow: str | None = None) -> None:
+    theme.page_header(title, icon, caption, eyebrow)
 
 
 def apply_style() -> None:
-    st.markdown(STYLE, unsafe_allow_html=True)
+    theme.apply()

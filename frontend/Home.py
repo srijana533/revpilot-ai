@@ -1,15 +1,30 @@
-"""RevPilot AI frontend entry point: navigation and shared styling.
+"""RevPilot AI frontend entry point: navigation, branding, theme and shared styling.
 
 Run locally with:
     streamlit run frontend/Home.py
 """
 
+from pathlib import Path
+
 import streamlit as st
 
+from revpilot.ui import theme
 from revpilot.ui.common import apply_style
 
-st.set_page_config(page_title="RevPilot AI", page_icon="🧭", layout="wide")
+ASSETS = Path(__file__).parent / "assets"
+
+st.set_page_config(
+    page_title="RevPilot AI",
+    page_icon=str(ASSETS / "icon.svg"),
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 apply_style()
+st.logo(
+    str(ASSETS / f"logo_{theme.mode()}.svg"),
+    icon_image=str(ASSETS / "icon.svg"),
+    size="large",
+)
 
 pages = {
     "Overview": [
@@ -41,4 +56,8 @@ pages = {
     ],
 }
 
-st.navigation(pages).run()
+page = st.navigation(pages, expanded=True)
+theme.theme_switcher(
+    [p.url_path for group in pages.values() for p in group], current_path=page.url_path
+)
+page.run()

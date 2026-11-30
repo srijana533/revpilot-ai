@@ -8,6 +8,7 @@ import streamlit as st
 
 from revpilot.ui.common import (
     APIError,
+    C,
     badge,
     cached_get,
     data_banner,
@@ -357,7 +358,7 @@ with tabs[0]:
     wk = pd.DataFrame(r["weekly"])
     fig = go.Figure()
     fig.add_bar(
-        x=wk["week"], y=wk["target_leads"], name="Leads needed per week", marker_color="#c7d2fe"
+        x=wk["week"], y=wk["target_leads"], name="Leads needed per week", marker_color=C.brand_soft
     )
     fig.add_scatter(
         x=wk["week"],
@@ -365,7 +366,7 @@ with tabs[0]:
         name="Customers needed (cumulative)",
         mode="lines+markers",
         yaxis="y2",
-        line={"color": "#16a34a", "dash": "dash"},
+        line={"color": C.good, "dash": "dash"},
     )
     fig.add_scatter(
         x=wk["week"],
@@ -373,7 +374,7 @@ with tabs[0]:
         name="Customers projected (cumulative)",
         mode="lines+markers",
         yaxis="y2",
-        line={"color": "#4f46e5"},
+        line={"color": C.brand},
     )
     fig.update_layout(
         title=f"Weekly plan · {badge('projection')}",
@@ -450,9 +451,7 @@ with tabs[1]:
     )
     left.plotly_chart(pie, width="stretch")
     bars = go.Figure()
-    bars.add_bar(
-        y=funded["channel"], x=funded["customers"], orientation="h", marker_color="#4f46e5"
-    )
+    bars.add_bar(y=funded["channel"], x=funded["customers"], orientation="h", marker_color=C.brand)
     bars.update_layout(
         title="Projected customers by channel (realistic)",
         yaxis={"autorange": "reversed"},
@@ -504,7 +503,7 @@ with tabs[1]:
 # --- Scenarios -----------------------------------------------------------------------------
 with tabs[2]:
     sdf = pd.DataFrame(r["scenarios"])
-    colors = {"conservative": "#f59e0b", "realistic": "#4f46e5", "optimistic": "#16a34a"}
+    colors = {"conservative": C.warn, "realistic": C.brand, "optimistic": C.good}
     fig = go.Figure(
         go.Bar(
             x=sdf["label"],

@@ -8,6 +8,7 @@ from plotly.subplots import make_subplots
 
 from revpilot.ui.common import (
     APIError,
+    C,
     cached_get,
     money,
     pct,
@@ -122,9 +123,9 @@ with left:
     st.plotly_chart(fig, width="stretch")
 with right:
     fig = go.Figure()
-    fig.add_bar(x=monthly["month"], y=monthly["new_customers"], name="New", marker_color="#2e7d32")
+    fig.add_bar(x=monthly["month"], y=monthly["new_customers"], name="New", marker_color=C.good)
     fig.add_bar(
-        x=monthly["month"], y=-monthly["churned_customers"], name="Churned", marker_color="#c62828"
+        x=monthly["month"], y=-monthly["churned_customers"], name="Churned", marker_color=C.bad
     )
     fig.update_layout(title="New vs churned customers", barmode="relative")
     st.plotly_chart(fig, width="stretch")
@@ -133,7 +134,10 @@ left, right = st.columns(2)
 with left:
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_bar(
-        x=monthly["month"], y=monthly["marketing_spend_usd"], name="Spend", marker_color="#90caf9"
+        x=monthly["month"],
+        y=monthly["marketing_spend_usd"],
+        name="Spend",
+        marker_color=C.brand_soft,
     )
     fig.add_scatter(
         x=monthly["month"],
@@ -141,7 +145,7 @@ with left:
         name="CAC",
         mode="lines+markers",
         secondary_y=True,
-        line_color="#e65100",
+        line_color=C.warn,
     )
     fig.update_layout(title="Marketing spend and CAC")
     fig.update_yaxes(title_text="Spend (USD)", secondary_y=False)

@@ -7,6 +7,7 @@ import streamlit as st
 
 from revpilot.ui.common import (
     APIError,
+    C,
     badge,
     cached_get,
     data_banner,
@@ -101,27 +102,27 @@ with tab_trend:
         labels={"revenue": f"{rev_label} ({cur})", "month": ""},
         title=f"{rev_label} per month · {badge('actual')}",
     )
-    fig.update_traces(line_color="#4f46e5", fillcolor="rgba(79,70,229,0.15)")
+    fig.update_traces(line_color=C.brand, fillcolor=C.brand_fill)
     left.plotly_chart(fig, width="stretch")
     fig = go.Figure()
     fig.add_bar(
         x=monthly["month"],
         y=monthly["new_accounts"],
         name=f"New {accounts}",
-        marker_color="#16a34a",
+        marker_color=C.good,
     )
     fig.add_bar(
         x=monthly["month"],
         y=-monthly["churned_accounts"].fillna(0),
         name=f"Churned {accounts}",
-        marker_color="#dc2626",
+        marker_color=C.bad,
     )
     fig.add_scatter(
         x=monthly["month"],
         y=monthly["active_accounts"],
         name=f"Active {accounts}",
         yaxis="y2",
-        line={"color": "#111827"},
+        line={"color": C.ink},
     )
     fig.update_layout(
         title=f"{accounts.capitalize()}: new, churned and active · {badge('actual')}",
@@ -241,7 +242,7 @@ with tab_channels:
         labels={"conversion_rate": "Conversion rate", "channel": ""},
     )
     fig.update_xaxes(tickformat=".0%")
-    fig.update_traces(marker_color="#4f46e5")
+    fig.update_traces(marker_color=C.brand)
     left.plotly_chart(fig, width="stretch")
 
     if plot["cpl"].notna().any():
@@ -252,14 +253,14 @@ with tab_channels:
             x=ordered["breakeven_cpl"],
             orientation="h",
             name="Break-even cost per lead",
-            marker_color="#16a34a",
+            marker_color=C.good,
         )
         fig.add_scatter(
             y=ordered["channel"],
             x=ordered["cpl"],
             mode="markers",
             name="Current cost per lead",
-            marker={"color": "#dc2626", "size": 11, "symbol": "line-ns-open", "line": {"width": 3}},
+            marker={"color": C.bad, "size": 11, "symbol": "line-ns-open", "line": {"width": 3}},
         )
         fig.update_layout(
             title=f"Can you afford each channel? · {badge('estimate')}",
@@ -315,7 +316,7 @@ with tab_segments:
             title=f"Top {labels.get('segment', 'segments')} by {rev_label} · {badge('actual')}",
             labels={"revenue": f"{rev_label} ({cur})", "segment": ""},
         )
-        fig.update_traces(marker_color="#4f46e5")
+        fig.update_traces(marker_color=C.brand)
         left.plotly_chart(fig, width="stretch")
         growth = top.dropna(subset=["growth_second_half"]).sort_values(
             "growth_second_half", ascending=False
@@ -328,7 +329,7 @@ with tab_segments:
             labels={"growth_second_half": "Growth", "segment": ""},
         )
         fig.update_yaxes(tickformat=".0%")
-        fig.update_traces(marker_color="#16a34a")
+        fig.update_traces(marker_color=C.good)
         right.plotly_chart(fig, width="stretch")
         fastest = growth.head(3)["segment"].tolist()
         if fastest:
@@ -370,7 +371,7 @@ if ds["key"] == "olist":
             labels={"late_rate": "Late delivery rate", "avg_review": "Average review"},
         )
         fig.update_xaxes(tickformat=".0%")
-        fig.update_traces(textposition="top center", marker_color="#4f46e5")
+        fig.update_traces(textposition="top center", marker_color=C.brand)
         st.plotly_chart(fig, width="stretch")
         worst = states.sort_values("late_rate", ascending=False).iloc[0]
         st.warning(

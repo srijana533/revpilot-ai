@@ -6,32 +6,69 @@ from revpilot.ui.common import (
     PUBLIC_API_URL,
     APIError,
     cached_get,
+    legend,
     metric,
     money,
     pct,
     ratio,
+    section,
     show_error,
 )
-
-st.title("🧭 RevPilot AI")
-st.markdown(
-    "#### Decide how to market, acquire and retain customers, from your own data\n"
-    "Real datasets: **Olist** (B2B marketplace funnel, 8k leads, 112k sales) · **X Education** (9k leads) · "
-    "**IBM Telco** (7k subscribers). Every number is labelled as actual, assumption, estimate, projection, "
-    "model output or AI suggestion."
-)
+from revpilot.ui.theme import feature_card
 
 try:
     loaded = {d["key"]: d for d in cached_get("/api/v1/datasets")}
 except APIError as exc:
     show_error(exc)
     st.stop()
+
+
+def _rows(key: str, table: str) -> int:
+    return int((loaded.get(key, {}).get("rows") or {}).get(table, 0))
+
+
+real = [d for d in loaded.values() if d["kind"] == "real"]
+leads = _rows("olist", "gtm_leads") + _rows("xeducation", "xed_leads")
+stats = [
+    (f"{len(real)}", "real Kaggle datasets"),
+    (f"{leads:,}", "leads analysed"),
+    (f"{_rows('olist', 'olist_sales'):,}", "marketplace sales"),
+    (f"{_rows('telco', 'telco_customers'):,}", "subscribers scored"),
+]
+st.markdown(
+    "<div class='rp-hero'><span class='rp-hero-tag'>GTM & revenue intelligence · real data · "
+    "every number labelled</span>"
+    "<h1>Plan, acquire and retain customers from your own data.</h1>"
+    "<p>Check a growth goal, split the budget, call the right leads, save at-risk customers and "
+    "turn it into a plan. RevPilot computes the numbers; AI writes the words around them.</p>"
+    "<div class='rp-hero-stats'>"
+    + "".join(f"<div><b>{v}</b><span>{label}</span></div>" for v, label in stats if v != "0")
+    + "</div></div>",
+    unsafe_allow_html=True,
+)
 if not loaded:
     st.info(
         "No data loaded yet. Run `revpilot-bootstrap` (demo data) or `revpilot-ingest` (real Kaggle data)."
     )
     st.stop()
 
+# --- Spotlight: the growth goal question ------------------------------------------------
+with st.container():
+    left, right = st.columns([5, 1.3], vertical_alignment="center")
+    left.markdown(
+        "<div class='rp-spotlight'><span class='rp-eyebrow'>Start here · Growth Goal Planner</span>"
+        "<h3>🏁 Can my budget hit my customer target?</h3>"
+        "<p><q>I have ₹5 lakh and want 500 new customers in 3 months.</q> Get a feasibility verdict, "
+        "the leads you need, a channel split, weekly targets, three scenarios and a 30/60/90-day "
+        "roadmap in under a second, in any currency.</p></div>",
+        unsafe_allow_html=True,
+    )
+    with right:
+        st.page_link("views/goal_planner.py", label="Plan a goal", icon="🏁")
+        st.page_link("views/analyst.py", label="Ask the AI Analyst", icon="💬")
+
+section("Business at a glance", "Live from the loaded datasets")
+legend()
 cards = st.columns(3)
 
 with cards[0].container(border=True):
@@ -113,44 +150,51 @@ with cards[2].container(border=True):
     else:
         st.caption("Load with `revpilot-ingest xeducation`.")
 
-st.markdown("### Decide")
-with st.container(border=True):
-    left, right = st.columns([4, 1])
-    left.markdown(
-        '**🏁 Growth Goal Planner** · _"I have ₹5 lakh and want 500 new customers in 3 months. '
-        'Can I, and how?"_  \nFeasibility verdict, leads needed, channel split, weekly targets, '
-        "scenarios and a 30/60/90-day roadmap, in any planning currency."
-    )
-    with right:
-        st.page_link("views/goal_planner.py", label="Plan a goal", icon="➡️")
-d = st.columns(4)
-for col, page, icon, title, text in (
-    (d[0], "views/action_centre.py", "⚡", "Action Centre", "Who to call, who to save, and how."),
-    (
-        d[1],
-        "views/budget.py",
-        "🎯",
-        "Budget Optimizer",
-        "Best channel split for your budget, with projections.",
-    ),
-    (
-        d[2],
-        "views/marketing.py",
-        "🚀",
-        "AI Marketing Strategy",
-        "Data-grounded plan with a 30/60/90-day roadmap.",
-    ),
-    (
-        d[3],
-        "views/analyst.py",
-        "💬",
-        "AI Analyst",
-        "Ask questions; answers come from real calculations.",
-    ),
-):
-    with col.container(border=True, height=150):
-        st.markdown(f"**{icon} {title}**")
-        st.caption(text)
-        st.page_link(page, label="Open", icon="➡️")
+FEATURES = {
+    "Decide": [
+        ("views/action_centre.py", "⚡", "Action Centre", "Who to call, who to save, and how."),
+        (
+            "views/budget.py",
+            "🎯",
+            "Budget Optimizer",
+            "Best channel split for a monthly budget, with projections and what-if scenarios.",
+        ),
+        (
+            "views/marketing.py",
+            "🚀",
+            "AI Marketing Strategy",
+            "Data-grounded positioning, campaigns and a 30/60/90-day plan.",
+        ),
+        (
+            "views/analyst.py",
+            "💬",
+            "AI Analyst",
+            "Ask in plain English; answers come from real calculations.",
+        ),
+    ],
+    "Analyse & research": [
+        (
+            "views/revenue.py",
+            "📊",
+            "Revenue & Channels",
+            "Trend, forecast, unit economics and channel performance.",
+        ),
+        ("views/leads.py", "📇", "Lead Scoring", "Explainable scores for every open lead."),
+        ("views/churn.py", "🛟", "Churn & Retention", "Risk, revenue at risk and the best save."),
+        (
+            "views/market_research.py",
+            "🔎",
+            "Market Research",
+            "Competitors, pricing and positioning gaps for any market.",
+        ),
+    ],
+}
+for title, items in FEATURES.items():
+    section(title)
+    cols = st.columns(len(items))
+    for col, (page, icon, name, text) in zip(cols, items, strict=True):
+        with col:
+            feature_card(icon, name, text)
+            st.page_link(page, label=f"Open {name}", icon="➡️")
 
 st.caption(f"Every feature is also a REST endpoint: [API docs]({PUBLIC_API_URL}/docs)")

@@ -7,6 +7,7 @@ import streamlit as st
 
 from revpilot.ui.common import (
     APIError,
+    C,
     badge,
     cached_get,
     data_banner,
@@ -128,7 +129,7 @@ with tab_pipe:
                 x=reasons["impact"],
                 y=reasons["text"],
                 orientation="h",
-                marker_color=["#16a34a" if v > 0 else "#dc2626" for v in reasons["impact"]],
+                marker_color=[C.good if v > 0 else C.bad for v in reasons["impact"]],
                 text=[f"{v:+.1f} pts" for v in reasons["impact"]],
                 textposition="outside",
             )
@@ -186,7 +187,7 @@ with tab_perf:
     )
     fig.add_hline(y=m["base_rate"], line_dash="dot", annotation_text="average")
     fig.update_yaxes(tickformat=".0%")
-    fig.update_traces(marker_color="#4f46e5")
+    fig.update_traces(marker_color=C.brand)
     left.plotly_chart(fig, width="stretch")
     gains = pd.DataFrame(m["gains"])
     fig = go.Figure()
@@ -194,9 +195,9 @@ with tab_perf:
         x=gains["share_contacted"],
         y=gains["share_captured"],
         name="Model",
-        line={"color": "#4f46e5", "width": 3},
+        line={"color": C.brand, "width": 3},
     )
-    fig.add_scatter(x=[0, 1], y=[0, 1], name="Random", line={"dash": "dot", "color": "#94a3b8"})
+    fig.add_scatter(x=[0, 1], y=[0, 1], name="Random", line={"dash": "dot", "color": C.muted})
     fig.update_layout(
         title="Share of enrolments captured by calling the top x% of leads",
         xaxis={"tickformat": ".0%", "title": "Leads contacted"},
@@ -218,7 +219,7 @@ with tab_perf:
         y="column",
         orientation="h",
         color=coef["coefficient"] > 0,
-        color_discrete_map={True: "#16a34a", False: "#dc2626"},
+        color_discrete_map={True: C.good, False: C.bad},
         title="Strongest signals (log-odds)",
     )
     fig.update_layout(showlegend=False, yaxis_title="", height=520)

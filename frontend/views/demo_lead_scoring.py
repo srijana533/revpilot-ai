@@ -5,7 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from revpilot.ui.common import APIError, get, pct, post, require_data, setup_page, show_error
+from revpilot.ui.common import APIError, C, get, pct, post, require_data, setup_page, show_error
 
 setup_page(
     "Lead Scoring",
@@ -53,7 +53,7 @@ def reasons_chart(reasons: list[dict], title: str = "Why this score") -> go.Figu
             x=df["impact"],
             y=df["text"],
             orientation="h",
-            marker_color=["#2e7d32" if v > 0 else "#c62828" for v in df["impact"]],
+            marker_color=[C.good if v > 0 else C.bad for v in df["impact"]],
             text=[f"{v:+.1f} pts" for v in df["impact"]],
             textposition="outside",
         )
@@ -299,7 +299,7 @@ with model_tab:
         orientation="h",
         title="Strongest signals (log-odds)",
         color=coef["coefficient"] > 0,
-        color_discrete_map={True: "#2e7d32", False: "#c62828"},
+        color_discrete_map={True: C.good, False: C.bad},
     )
     fig.update_layout(showlegend=False, yaxis_title="", height=480)
     right.plotly_chart(fig, width="stretch")

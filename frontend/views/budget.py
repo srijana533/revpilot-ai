@@ -6,6 +6,7 @@ import streamlit as st
 
 from revpilot.ui.common import (
     APIError,
+    C,
     badge,
     cached_get,
     data_banner,
@@ -176,7 +177,7 @@ with tab_opt:
         barmode="group",
         title="Recommended vs current mix (same budget)",
         labels={"amount": cur, "channel": ""},
-        color_discrete_map={"Current mix": "#cbd5e1", "Recommended": "#4f46e5"},
+        color_discrete_map={"Current mix": C.neutral, "Recommended": C.brand},
     )
     fig.update_layout(legend={"orientation": "h", "y": -0.2})
     right.plotly_chart(fig, width="stretch")

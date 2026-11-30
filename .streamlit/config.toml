@@ -1,9 +1,69 @@
+# RevPilot AI design system: one brand, a light and a dark theme.
+# Users switch with the sidebar "Appearance" control (or ⋮ menu > Settings); the default
+# follows the operating system. Keep these colours in sync with src/revpilot/ui/theme.py.
+
 [theme]
+base = "light"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap, sans-serif"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap, monospace"
+baseFontSize = 15
+baseRadius = "0.7rem"
+buttonRadius = "0.6rem"
+headingFontWeights = [800, 700, 700, 650, 600, 600]
+headingFontSizes = ["2.4rem", "1.85rem", "1.45rem", "1.2rem", "1.05rem", "0.95rem"]
+metricValueFontSize = "1.85rem"
+metricValueFontWeight = 700
+showSidebarBorder = true
+showWidgetBorder = true
+linkUnderline = false
+
+[theme.light]
 primaryColor = "#4f46e5"
+backgroundColor = "#f6f7fb"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#0f172a"
+linkColor = "#4338ca"
+borderColor = "#e2e6f0"
+dataframeBorderColor = "#e8ebf3"
+dataframeHeaderBackgroundColor = "#f1f3f9"
+codeBackgroundColor = "#eef0f7"
+greenColor = "#15803d"
+redColor = "#dc2626"
+orangeColor = "#d97706"
+blueColor = "#2563eb"
+violetColor = "#7c3aed"
+chartCategoricalColors = ["#4f46e5", "#06b6d4", "#f59e0b", "#10b981", "#ec4899", "#8b5cf6", "#ef4444", "#84cc16", "#0ea5e9", "#64748b"]
+chartSequentialColors = ["#eef2ff", "#e0e7ff", "#c7d2fe", "#a5b4fc", "#818cf8", "#6366f1", "#4f46e5", "#4338ca", "#3730a3", "#312e81"]
+
+[theme.light.sidebar]
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f5f6fb"
-textColor = "#1f2937"
-font = "sans serif"
+secondaryBackgroundColor = "#f4f5fa"
+textColor = "#1e293b"
+borderColor = "#e2e6f0"
+
+[theme.dark]
+primaryColor = "#8b8dff"
+backgroundColor = "#0b1020"
+secondaryBackgroundColor = "#141a2e"
+textColor = "#e6e9f2"
+linkColor = "#a5b4fc"
+borderColor = "#252e48"
+dataframeBorderColor = "#232b44"
+dataframeHeaderBackgroundColor = "#182038"
+codeBackgroundColor = "#182038"
+greenColor = "#4ade80"
+redColor = "#f87171"
+orangeColor = "#fbbf24"
+blueColor = "#60a5fa"
+violetColor = "#a78bfa"
+chartCategoricalColors = ["#8b8dff", "#22d3ee", "#fbbf24", "#34d399", "#f472b6", "#a78bfa", "#f87171", "#a3e635", "#38bdf8", "#94a3b8"]
+chartSequentialColors = ["#1e1b4b", "#272463", "#312e81", "#3730a3", "#4338ca", "#4f46e5", "#6366f1", "#818cf8", "#a5b4fc", "#c7d2fe"]
+
+[theme.dark.sidebar]
+backgroundColor = "#0e1426"
+secondaryBackgroundColor = "#172036"
+textColor = "#d7dbe8"
+borderColor = "#222b44"
 
 [server]
 headless = true

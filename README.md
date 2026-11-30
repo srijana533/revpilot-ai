@@ -156,7 +156,8 @@ flowchart LR
 | Models | `src/revpilot/ml/` (generic explainable scoring, segmentation, legacy demo model) |
 | AI | `src/revpilot/ai/` (Gemini client with tool calling, marketing plan, analyst, research) |
 | API | `src/revpilot/api/` (FastAPI routes, OpenAPI docs at `/docs`) |
-| Frontend | `frontend/` (`Home.py` navigation, pages in `views/`), helpers in `src/revpilot/ui/` |
+| Frontend | `frontend/` (`Home.py` navigation, pages in `views/`, logos in `assets/`), helpers in `src/revpilot/ui/` |
+| Design system | Light and dark themes in `.streamlit/config.toml`; matching tokens, card styles and the sidebar Appearance switcher (Light / Dark / Auto) in `src/revpilot/ui/theme.py` |
 
 ## Getting started
 
@@ -220,10 +221,12 @@ https://aistudio.google.com/apikey; everything else works without one.
 ## Quality
 
 ```bash
-pytest                              # 165 tests, no database, API key or Kaggle access needed
+pytest                              # 200 tests, no database, API key or Kaggle access needed
 ruff check . && ruff format --check . && mypy
-python scripts/smoke_test.py        # 18 checks against a running API
+python scripts/smoke_test.py        # 20 checks against a running API
 python scripts/ui_smoke_test.py     # renders every page
+python scripts/ui_theme_check.py    # Light / Dark / Auto switcher in a real headless browser
+python scripts/ui_screenshots.py --pages home goal_planner   # light + dark screenshots
 ```
 
 * Economics are tested against a hand-built dataset with hand-calculated churn, activation, LTV,

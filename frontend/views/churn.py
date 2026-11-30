@@ -6,6 +6,7 @@ import streamlit as st
 
 from revpilot.ui.common import (
     APIError,
+    C,
     badge,
     cached_get,
     data_banner,
@@ -173,7 +174,7 @@ with tab_plays:
             title="Monthly revenue at risk per play",
             labels={"revenue_at_risk": "USD", "action": ""},
         )
-        fig.update_traces(marker_color="#4f46e5")
+        fig.update_traces(marker_color=C.brand)
         right.plotly_chart(fig, width="stretch")
     st.markdown(
         f"**Expected net value of contacting the {s['worth_contacting']:,} customers worth it:** "
@@ -232,14 +233,14 @@ with tab_model:
     )
     fig.add_hline(y=m["base_rate"], line_dash="dot", annotation_text="average")
     fig.update_yaxes(tickformat=".0%")
-    fig.update_traces(marker_color="#dc2626")
+    fig.update_traces(marker_color=C.bad)
     st.plotly_chart(fig, width="stretch")
     cal = pd.DataFrame(m["calibration"])
     fig = px.line(
         cal, x="predicted", y="actual", markers=True, title="Calibration: predicted vs actual churn"
     )
     fig.add_scatter(
-        x=[0, 1], y=[0, 1], mode="lines", line={"dash": "dot", "color": "#94a3b8"}, name="Perfect"
+        x=[0, 1], y=[0, 1], mode="lines", line={"dash": "dot", "color": C.muted}, name="Perfect"
     )
     fig.update_xaxes(tickformat=".0%")
     fig.update_yaxes(tickformat=".0%")
