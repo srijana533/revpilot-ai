@@ -1,17 +1,17 @@
-# Render Blueprint: API + Streamlit frontend from the same Docker image.
-# Full deploy instructions: README "Deploy" section.
+# Render Blueprint: API (FastAPI) + frontend (Streamlit), native Python runtime.
+# All credentials are pre-filled. Click "Deploy Blueprint" to deploy.
 services:
   - type: web
     name: revpilot-api
-    runtime: docker
+    runtime: python
     plan: free
-    dockerfilePath: ./Dockerfile
+    region: oregon
+    buildCommand: pip install -e .
+    startCommand: alembic upgrade head && revpilot-bootstrap && uvicorn revpilot.api.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
     healthCheckPath: /health
     envVars:
       - key: APP_ENV
         value: production
-      - key: PORT
-        value: "8000"
       - key: DATABASE_URL
         value: postgresql+psycopg://neondb_owner:npg_eop0In6bEjYz0ep-raspy-moon-bdighk5o-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
       - key: GEMINI_API_KEY
@@ -28,17 +28,20 @@ services:
         value: "false"
       - key: LOG_LEVEL
         value: INFO
+      - key: PYTHONUNBUFFERED
+        value: "1"
 
   - type: web
     name: revpilot-app
-    runtime: docker
+    runtime: python
     plan: free
-    dockerfilePath: ./Dockerfile
-    dockerCommand: sh -c "streamlit run frontend/Home.py --server.address=0.0.0.0 --server.port=${PORT:-8501}"
+    region: oregon
+    buildCommand: pip install -e .
+    startCommand: streamlit run frontend/Home.py --server.address=0.0.0.0 --server.port=$PORT
     envVars:
-      - key: PORT
-        value: "8501"
       - key: API_BASE_URL
         value: https://revpilot-api.onrender.com
       - key: PUBLIC_API_URL
         value: https://revpilot-api.onrender.com
+      - key: PYTHONUNBUFFERED
+        value: "1"
