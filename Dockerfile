@@ -1,4 +1,4 @@
-# One image runs both the API and the Streamlit frontend; the start command picks which.
+# One image runs both the API and Streamlit behind an HTTP reverse proxy.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -7,6 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_DEFAULT_TIMEOUT=120 \
     PIP_RETRIES=10
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nginx gettext-base \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -23,8 +27,9 @@ COPY scripts ./scripts
 COPY alembic.ini ./
 RUN pip install --no-deps . && pip install supervisor
 
-# Supervisor config — runs before USER switch so it's readable by root.
+# Docker Compose can still start either app directly.
 COPY supervisord.conf /etc/supervisor/conf.d/revpilot.conf
+COPY nginx.conf.template /app/nginx.conf.template
 
 # Run as a non-root user; models and downloaded Kaggle files need writable folders.
 RUN useradd --create-home --uid 1000 app \
@@ -34,5 +39,4 @@ RUN useradd --create-home --uid 1000 app \
 USER app
 
 EXPOSE 8501
-# On Render, $PORT is the exposed port (Streamlit). The API listens on 8000 internally.
-CMD ["sh", "-c", "alembic upgrade head && revpilot-bootstrap && supervisord -c /etc/supervisor/conf.d/revpilot.conf"]
+CMD ["sh", "/app/scripts/start-hosted.sh"]

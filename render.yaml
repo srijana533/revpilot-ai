@@ -7,20 +7,18 @@ services:
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /
+    healthCheckPath: /_stcore/health
     envVars:
       - key: APP_ENV
         value: production
       - key: DATABASE_URL
-        value: postgresql+psycopg://neondb_owner:npg_eop0In6bEjYz0ep@raspy-moon-bdighk5o-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+        sync: false
       - key: GEMINI_API_KEY
-        value: AIzaSyBFEShTha_lQA0ut3KAeB9kRLfv4bKxrmM
+        sync: false
       - key: GEMINI_MODEL
         value: gemini-4-hydrogen
       - key: GEMINI_FALLBACK_MODELS
         value: gemini-3.5-flash,gemini-3.8-flash,gemini-3.5-flash-lite
-      - key: CORS_ORIGINS
-        value: https://revpilot.onrender.com
       - key: AI_RATE_LIMIT_PER_HOUR
         value: "20"
       - key: INGEST_REAL_DATA
@@ -30,8 +28,5 @@ services:
       # The frontend talks to the API on localhost inside the same container.
       - key: API_BASE_URL
         value: http://localhost:8000
-      # The browser uses the public URL to reach the API docs link.
-      - key: PUBLIC_API_URL
-        value: https://revpilot.onrender.com/api
       - key: PYTHONUNBUFFERED
         value: "1"

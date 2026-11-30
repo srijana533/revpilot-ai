@@ -257,10 +257,10 @@ The client copes with both:
 
 ## Deploy
 
-`render.yaml` defines the API and app services; use a free [Neon](https://neon.tech) Postgres for
-`DATABASE_URL`. The first start downloads and loads the data. On very small instances set
-`INGEST_REAL_DATA=false` or load the data from your machine with `revpilot-ingest` pointed at the
-hosted database.
+`render.yaml` defines a Docker service that runs Streamlit and FastAPI. Set `DATABASE_URL` and
+`GEMINI_API_KEY` in the Render environment. The public API documentation is at `/api/docs`.
+The service seeds the demo on startup. To load the public datasets from a machine with the
+raw files, run `revpilot-ingest --no-download` with the hosted `DATABASE_URL`.
 
 ## Limitations
 
