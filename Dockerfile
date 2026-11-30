@@ -21,15 +21,18 @@ COPY .streamlit ./.streamlit
 COPY migrations ./migrations
 COPY scripts ./scripts
 COPY alembic.ini ./
-RUN pip install --no-deps .
+RUN pip install --no-deps . && pip install supervisor
+
+# Supervisor config — runs before USER switch so it's readable by root.
+COPY supervisord.conf /etc/supervisor/conf.d/revpilot.conf
 
 # Run as a non-root user; models and downloaded Kaggle files need writable folders.
 RUN useradd --create-home --uid 1000 app \
-    && mkdir -p /app/artifacts /app/data/raw \
-    && chown -R app /app/artifacts /app/data
+    && mkdir -p /app/artifacts /app/data/raw /var/log/supervisor \
+    && chown -R app /app/artifacts /app/data /var/log/supervisor
+
 USER app
 
-EXPOSE 8000 8501
-# Migrate; on first start load demo + real Kaggle data and train models (later starts skip
-# what's already done); then serve the API.
-CMD ["sh", "-c", "alembic upgrade head && revpilot-bootstrap && uvicorn revpilot.api.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+EXPOSE 8501
+# On Render, $PORT is the exposed port (Streamlit). The API listens on 8000 internally.
+CMD ["sh", "-c", "alembic upgrade head && revpilot-bootstrap && supervisord -c /etc/supervisor/conf.d/revpilot.conf"]

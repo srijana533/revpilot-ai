@@ -1,14 +1,13 @@
-# Render Blueprint: API (FastAPI) + frontend (Streamlit), native Python runtime.
-# All credentials are pre-filled. Click "Deploy Blueprint" to deploy.
+# Render Blueprint: single Docker service runs both API (port 8000) and
+# Streamlit frontend (port $PORT, exposed publicly).
+# Streamlit talks to the API on localhost:8000 inside the same container.
 services:
   - type: web
-    name: revpilot-api
-    runtime: python
+    name: revpilot
+    runtime: docker
     plan: free
-    region: oregon
-    buildCommand: pip install -e .
-    startCommand: alembic upgrade head && revpilot-bootstrap && uvicorn revpilot.api.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
-    healthCheckPath: /health
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
     envVars:
       - key: APP_ENV
         value: production
@@ -21,27 +20,18 @@ services:
       - key: GEMINI_FALLBACK_MODELS
         value: gemini-3.5-flash,gemini-3.8-flash,gemini-3.5-flash-lite
       - key: CORS_ORIGINS
-        value: https://revpilot-app.onrender.com
+        value: https://revpilot.onrender.com
       - key: AI_RATE_LIMIT_PER_HOUR
         value: "20"
       - key: INGEST_REAL_DATA
         value: "false"
       - key: LOG_LEVEL
         value: INFO
-      - key: PYTHONUNBUFFERED
-        value: "1"
-
-  - type: web
-    name: revpilot-app
-    runtime: python
-    plan: free
-    region: oregon
-    buildCommand: pip install -e .
-    startCommand: streamlit run frontend/Home.py --server.address=0.0.0.0 --server.port=$PORT
-    envVars:
+      # The frontend talks to the API on localhost inside the same container.
       - key: API_BASE_URL
-        value: https://revpilot-api.onrender.com
+        value: http://localhost:8000
+      # The browser uses the public URL to reach the API docs link.
       - key: PUBLIC_API_URL
-        value: https://revpilot-api.onrender.com
+        value: https://revpilot.onrender.com/api
       - key: PYTHONUNBUFFERED
         value: "1"
