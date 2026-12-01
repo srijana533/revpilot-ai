@@ -11,6 +11,7 @@ Usage:
     revpilot-bootstrap
 """
 
+import argparse
 import logging
 
 from sqlalchemy import Engine, func, select
@@ -34,7 +35,7 @@ MODEL_FILES = {
 }
 
 
-def bootstrap(engine: Engine, settings: Settings) -> dict[str, str]:
+def bootstrap(engine: Engine, settings: Settings, *, train_models: bool = True) -> dict[str, str]:
     status: dict[str, str] = {}
     with engine.connect() as conn:
         demo_leads = conn.execute(select(func.count()).select_from(Lead)).scalar_one()
@@ -61,6 +62,13 @@ def bootstrap(engine: Engine, settings: Settings) -> dict[str, str]:
     else:
         logger.info("INGEST_REAL_DATA is off; using demo data only")
 
+    if train_models:
+        warm_models(engine, settings)
+    return status
+
+
+def warm_models(engine: Engine, settings: Settings) -> None:
+    """Train missing artifacts for datasets that have already been bootstrapped."""
     available = loaded_datasets(engine)
     to_train = [
         key for key, (module, dataset) in MODEL_FILES.items()
@@ -69,13 +77,16 @@ def bootstrap(engine: Engine, settings: Settings) -> dict[str, str]:
     if to_train:
         logger.info("Training models for: %s", ", ".join(to_train))
         train_all(engine, settings, to_train)
-    return status
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--skip-training", action="store_true")
+    args = parser.parse_args()
     settings = get_settings()
     configure_logging(settings.log_level)
-    for key, state in bootstrap(get_engine(), settings).items():
+    result = bootstrap(get_engine(), settings, train_models=not args.skip_training)
+    for key, state in result.items():
         logger.info("%-11s %s", key, state)
 
 

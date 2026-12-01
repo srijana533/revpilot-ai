@@ -37,6 +37,7 @@ from sklearn.preprocessing import (
 )
 
 from revpilot import __version__
+from revpilot.ml.artifacts import save_model
 
 logger = logging.getLogger(__name__)
 
@@ -323,8 +324,7 @@ class ScoringModel:
         return fields
 
     def save(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump(self, path)
+        save_model(self, path)
 
     @staticmethod
     def load(path: Path) -> "ScoringModel":

@@ -35,6 +35,7 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 
 from revpilot import __version__
 from revpilot.data.tables import FunnelTables
+from revpilot.ml.artifacts import save_model
 
 logger = logging.getLogger(__name__)
 
@@ -227,8 +228,7 @@ class LeadScoringModel:
         )
 
     def save(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump(self, path)
+        save_model(self, path)
 
     @staticmethod
     def load(path: Path) -> "LeadScoringModel":

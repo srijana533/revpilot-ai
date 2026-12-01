@@ -4,9 +4,12 @@ Run locally with:
     uvicorn revpilot.api.main:app --reload
 """
 
+import asyncio
 import logging
 import time
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -31,7 +34,9 @@ from revpilot.api.routes import (
     scoring,
     segmentation,
 )
+from revpilot.bootstrap import warm_models
 from revpilot.config import get_settings
+from revpilot.db.session import get_engine
 from revpilot.logging_config import configure_logging
 from revpilot.services.analytics import AnalyticsError
 from revpilot.services.assumptions import AssumptionError
@@ -45,11 +50,32 @@ def _private_path(path: str) -> bool:
     return any(f"/api/v1/{family}" in path for family in ("accounts", "workspace"))
 
 
+def _warm_hosted_models() -> None:
+    try:
+        warm_models(get_engine(), get_settings())
+    except Exception:
+        logger.exception("Benchmark model warmup failed")
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
 
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        job = (
+            asyncio.create_task(asyncio.to_thread(_warm_hosted_models))
+            if settings.warm_models_on_api_start
+            else None
+        )
+        try:
+            yield
+        finally:
+            if job is not None:
+                job.cancel()
+
     app = FastAPI(
+        lifespan=lifespan,
         title="RevPilot AI API",
         version=__version__,
         description="Go-to-market and revenue intelligence for SaaS teams.",

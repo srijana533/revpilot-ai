@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     kaggle_key: SecretStr | None = None
 
     # Machine learning
+    warm_models_on_api_start: bool = False
     model_dir: Path = Path("artifacts")
     gross_margin: float = Field(default=0.80, gt=0, le=1)
 
