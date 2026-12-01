@@ -3,12 +3,12 @@
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select
-from tests.realdata import make_telco
 
 from revpilot.config import Settings
 from revpilot.db.models import EntityScore, TelcoCustomer
 from revpilot.ml.scoring import ScoringModel
 from revpilot.services.models import retention_actions, risk_band
+from tests.realdata import make_telco
 
 
 @pytest.fixture

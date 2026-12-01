@@ -16,7 +16,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import Engine
-from tests.factories import FakeLLM, marketing_plan
 
 from revpilot.ai.analyst import build_tools
 from revpilot.ai.marketing import GrowthGoal, build_evidence, goal_plan
@@ -24,6 +23,7 @@ from revpilot.api.deps import llm_client_dep
 from revpilot.services.analytics import AnalyticsError
 from revpilot.services.currency import FX, CurrencyError, rates_table, reference_rate
 from revpilot.services.planner import GoalRequest, plan_goal
+from tests.factories import FakeLLM, marketing_plan
 
 BASE = {
     "dataset": "olist",

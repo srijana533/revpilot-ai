@@ -8,8 +8,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
-from tests.factories import FakeLLM, research_report, strategy
-from tests.realdata import load_hand_built_olist, load_scoring_data
 
 from revpilot.api.deps import ai_rate_limiter, lead_model_dep, llm_client_dep, settings_dep
 from revpilot.api.main import create_app
@@ -22,6 +20,8 @@ from revpilot.db.session import get_session
 from revpilot.ingest.load import ingest
 from revpilot.ml.lead_scoring import LeadScoringModel, train
 from revpilot.services.models import train_all
+from tests.factories import FakeLLM, research_report, strategy
+from tests.realdata import load_hand_built_olist, load_scoring_data
 
 
 @pytest.fixture(autouse=True)

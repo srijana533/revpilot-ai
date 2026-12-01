@@ -2,12 +2,12 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from tests.factories import FakeLLM, research_report, strategy
 
 from revpilot.ai.client import AIRateLimitedError
 from revpilot.ai.export import research_blocks, strategy_blocks, to_markdown, to_pdf
 from revpilot.ai.prompts import research_prompt, strategy_prompt
 from revpilot.ai.schemas import MarketResearchInput, StrategyInput
+from tests.factories import FakeLLM, research_report, strategy
 
 STRATEGY_REQUEST: dict[str, Any] = {
     "product_description": "An AI meeting assistant that turns calls into action items.",

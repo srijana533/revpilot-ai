@@ -4,7 +4,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
-from tests.factories import FakeLLM, marketing_plan
 
 from revpilot.ai.marketing import (
     Facts,
@@ -14,6 +13,7 @@ from revpilot.ai.marketing import (
     check_plan,
 )
 from revpilot.api.deps import llm_client_dep
+from tests.factories import FakeLLM, marketing_plan
 
 REQUEST = {
     "dataset": "olist",

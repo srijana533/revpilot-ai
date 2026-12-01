@@ -5,11 +5,11 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
-from tests.factories import FakeLLM
 
 from revpilot.ai.analyst import build_tools
 from revpilot.ai.client import GeminiClient
 from revpilot.api.deps import llm_client_dep
+from tests.factories import FakeLLM
 
 
 def test_tool_specs_match_functions(olist_engine: Engine) -> None:
