@@ -100,6 +100,20 @@ def test_segmentation_is_deterministic(customers: pd.DataFrame) -> None:
     assert first.equals(second)
 
 
+def test_segmentation_keeps_a_rare_cluster_in_the_evaluation_sample(
+    customers: pd.DataFrame,
+) -> None:
+    data = validate_customers(customers).data.iloc[[0] * 2_500].reset_index(drop=True)
+    sampled = set(np.random.default_rng(42).choice(len(data), size=2_000, replace=False))
+    outlier = next(index for index in data.index if index not in sampled)
+    data.loc[outlier, "previous_purchases_usd"] = 1_000_000_000
+
+    result = segment_customers(data, k=2)
+
+    assert sorted(result.segments["customers"]) == [1, 2_499]
+    assert len(result.assignments) == len(data)
+
+
 @pytest.mark.parametrize("k", [3, 5, 7, 8])
 def test_every_segment_has_a_playbook_and_unique_name(customers: pd.DataFrame, k: int) -> None:
     result = segment_customers(validate_customers(customers).data, k=k)

@@ -249,8 +249,8 @@ def segment_customers(
     features = _feature_matrix(data)
     X = StandardScaler().fit_transform(features)
 
-    # Silhouette is O(n^2); score on a fixed sample for large uploads.
-    sample = min(len(X), 5_000)
+    # Silhouette is O(n^2). Sample the evaluation while fitting every valid row.
+    sample = min(len(X), 2_000)
     rng = np.random.default_rng(seed)
     sample_idx = rng.choice(len(X), size=sample, replace=False)
 
@@ -261,9 +261,16 @@ def segment_customers(
     fits: dict[int, tuple[KMeans, float]] = {}
     for c in candidates:
         model = KMeans(n_clusters=c, n_init=10, random_state=seed).fit(X)
-        # Chunk pairwise distances so the sample cannot allocate a 190 MiB matrix.
+        evaluation_idx = sample_idx
+        if sample < len(X):
+            # Keep at least one member of every cluster, including rare clusters.
+            _, representatives = np.unique(model.labels_, return_index=True)
+            evaluation_idx = np.union1d(
+                sample_idx[: sample - len(representatives)], representatives
+            )
+        # Bound the pairwise distance chunks on memory-constrained hosts.
         with config_context(working_memory=16):
-            score = float(silhouette_score(X[sample_idx], model.labels_[sample_idx]))
+            score = float(silhouette_score(X[evaluation_idx], model.labels_[evaluation_idx]))
         fits[c] = (model, score)
     best_k = max(fits, key=lambda c: fits[c][1])
     model, best_score = fits[best_k]

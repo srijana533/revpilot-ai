@@ -67,10 +67,12 @@ if run:
             if upload is not None:
                 files = {"file": (upload.name, upload.getvalue(), "text/csv")}
                 st.session_state["segments"] = post(
-                    "/api/v1/segmentation/upload", files=files, params=params
+                    "/api/v1/segmentation/upload", files=files, params=params, timeout=120
                 )
             else:
-                st.session_state["segments"] = post("/api/v1/segmentation/database", params=params)
+                st.session_state["segments"] = post(
+                    "/api/v1/segmentation/database", params=params, timeout=120
+                )
         except APIError as exc:
             st.session_state.pop("segments", None)
             show_error(exc)
@@ -86,7 +88,8 @@ m[1].metric("Segments", result["k"])
 m[2].metric(
     "Silhouette score",
     f"{result['silhouette']:.2f}",
-    help="Cluster separation from -1 to 1. Above 0.25 means meaningful structure.",
+    help="Cluster separation from -1 to 1, estimated on up to 2,000 customers. "
+    "Above 0.25 means meaningful structure.",
 )
 m[3].metric("Rows skipped", result["dropped_rows"])
 if result["warnings"]:
