@@ -63,6 +63,8 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 1; done
       - name: API smoke test
         run: python scripts/smoke_test.py
+      - name: Company workspaces and concurrent import smoke test
+        run: python scripts/workspace_smoke_test.py --qa-only
       - name: UI smoke test (renders every page)
         run: python scripts/ui_smoke_test.py
       - name: Migrations downgrade cleanly

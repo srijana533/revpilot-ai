@@ -36,9 +36,9 @@ stats = [
     (f"{_rows('telco', 'telco_customers'):,}", "subscribers scored"),
 ]
 st.markdown(
-    "<div class='rp-hero'><span class='rp-hero-tag'>GTM & revenue intelligence · real data · "
-    "every number labelled</span>"
-    "<h1>Plan, acquire and retain customers from your own data.</h1>"
+    "<div class='rp-hero'><span class='rp-hero-tag'>Public benchmark workspace · "
+    "RevPilot AI</span>"
+    "<h1>Revenue intelligence for go-to-market teams</h1>"
     "<p>Check a growth goal, split the budget, call the right leads, save at-risk customers and "
     "turn it into a plan. RevPilot computes the numbers; AI writes the words around them.</p>"
     "<div class='rp-hero-stats'>"
@@ -57,22 +57,22 @@ with st.container():
     left, right = st.columns([5, 1.3], vertical_alignment="center")
     left.markdown(
         "<div class='rp-spotlight'><span class='rp-eyebrow'>Start here · Growth Goal Planner</span>"
-        "<h3>🏁 Can my budget hit my customer target?</h3>"
+        "<h3>Can my budget hit my customer target?</h3>"
         "<p><q>I have ₹5 lakh and want 500 new customers in 3 months.</q> Get a feasibility verdict, "
         "the leads you need, a channel split, weekly targets, three scenarios and a 30/60/90-day "
         "roadmap in under a second, in any currency.</p></div>",
         unsafe_allow_html=True,
     )
     with right:
-        st.page_link("views/goal_planner.py", label="Plan a goal", icon="🏁")
-        st.page_link("views/analyst.py", label="Ask the AI Analyst", icon="💬")
+        st.page_link("views/goal_planner.py", label="Plan a goal", icon="")
+        st.page_link("views/analyst.py", label="Ask the AI Analyst", icon="")
 
-section("Business at a glance", "Live from the loaded datasets")
+section("Business at a glance", "Public benchmark datasets")
 legend()
 cards = st.columns(3)
 
 with cards[0].container(border=True):
-    st.markdown("##### 📊 Marketplace growth · Olist")
+    st.markdown("##### Marketplace growth · Olist")
     if "olist" in loaded:
         ov = cached_get("/api/v1/metrics/overview", (("dataset", "olist"),))
         econ = cached_get("/api/v1/marketing/performance", (("dataset", "olist"),))
@@ -104,12 +104,12 @@ with cards[0].container(border=True):
             st.caption(
                 f"Best channel: **{best['channel']}** ({ratio(best['ltv_to_cac'])} LTV:CAC)."
             )
-        st.page_link("views/revenue.py", label="Revenue & Channels", icon="➡️")
+        st.page_link("views/revenue.py", label="Revenue & Channels", icon="")
     else:
         st.caption("Load with `revpilot-ingest olist`.")
 
 with cards[1].container(border=True):
-    st.markdown("##### 🛟 Retention · Telco")
+    st.markdown("##### Retention · Telco")
     try:
         churn = cached_get("/api/v1/decisions/actions", (("module", "churn"), ("limit", 1)))[
             "sections"
@@ -124,12 +124,12 @@ with cards[1].container(border=True):
         if s["by_action"]:
             top = s["by_action"][0]
             st.caption(f"Top play: **{top['action']}** for {top['customers']:,} customers.")
-        st.page_link("views/churn.py", label="Churn & Retention", icon="➡️")
+        st.page_link("views/churn.py", label="Churn & Retention", icon="")
     else:
         st.caption("Load with `revpilot-ingest telco`.")
 
 with cards[2].container(border=True):
-    st.markdown("##### 📇 Pipeline · X Education")
+    st.markdown("##### Pipeline · X Education")
     try:
         leads = cached_get("/api/v1/decisions/actions", (("module", "leads"), ("limit", 1)))[
             "sections"
@@ -146,28 +146,28 @@ with cards[2].container(border=True):
             f"Top-10% of scored leads enrol at {pct(lm['metrics']['top_decile_rate'])} "
             f"vs {pct(lm['metrics']['base_rate'])} on average."
         )
-        st.page_link("views/leads.py", label="Lead Scoring", icon="➡️")
+        st.page_link("views/leads.py", label="Lead Scoring", icon="")
     else:
         st.caption("Load with `revpilot-ingest xeducation`.")
 
 FEATURES = {
     "Decide": [
-        ("views/action_centre.py", "⚡", "Action Centre", "Who to call, who to save, and how."),
+        ("views/action_centre.py", "", "Action Centre", "Who to call, who to save, and how."),
         (
             "views/budget.py",
-            "🎯",
+            "",
             "Budget Optimizer",
             "Best channel split for a monthly budget, with projections and what-if scenarios.",
         ),
         (
             "views/marketing.py",
-            "🚀",
+            "",
             "AI Marketing Strategy",
             "Data-grounded positioning, campaigns and a 30/60/90-day plan.",
         ),
         (
             "views/analyst.py",
-            "💬",
+            "",
             "AI Analyst",
             "Ask in plain English; answers come from real calculations.",
         ),
@@ -175,15 +175,15 @@ FEATURES = {
     "Analyse & research": [
         (
             "views/revenue.py",
-            "📊",
+            "",
             "Revenue & Channels",
             "Trend, forecast, unit economics and channel performance.",
         ),
-        ("views/leads.py", "📇", "Lead Scoring", "Explainable scores for every open lead."),
-        ("views/churn.py", "🛟", "Churn & Retention", "Risk, revenue at risk and the best save."),
+        ("views/leads.py", "", "Lead Scoring", "Explainable scores for every open lead."),
+        ("views/churn.py", "", "Churn & Retention", "Risk, revenue at risk and the best save."),
         (
             "views/market_research.py",
-            "🔎",
+            "",
             "Market Research",
             "Competitors, pricing and positioning gaps for any market.",
         ),
@@ -195,6 +195,6 @@ for title, items in FEATURES.items():
     for col, (page, icon, name, text) in zip(cols, items, strict=True):
         with col:
             feature_card(icon, name, text)
-            st.page_link(page, label=f"Open {name}", icon="➡️")
+            st.page_link(page, label=f"Open {name}", icon="")
 
 st.caption(f"Every feature is also a REST endpoint: [API docs]({PUBLIC_API_URL}/docs)")

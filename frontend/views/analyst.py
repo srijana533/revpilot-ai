@@ -8,7 +8,7 @@ from revpilot.ui.common import AI_TIMEOUT, APIError, cached_get, get, header, po
 
 header(
     "AI Analyst",
-    "💬",
+    "",
     "Ask about your channels, revenue, budget, churn or leads. The AI calls RevPilot's calculations and "
     "quotes only their results; every answer shows the calculations it used.",
 )
@@ -40,12 +40,12 @@ with st.sidebar:
 for turn in history:
     with st.chat_message("user"):
         st.write(turn["question"])
-    with st.chat_message("assistant", avatar="🧭"):
+    with st.chat_message("assistant", avatar=""):
         st.markdown(turn["answer"])
         calls = turn["tool_calls"]
         if calls:
             names = ", ".join(f"`{c['name']}`" for c in calls)
-            with st.expander(f"📊 Calculated from {len(calls)} RevPilot call(s): {names}"):
+            with st.expander(f"Calculated from {len(calls)} RevPilot call(s): {names}"):
                 for c in calls:
                     st.markdown(f"**{c['name']}**(`{json.dumps(c['args'])}`)")
                     if c["error"]:

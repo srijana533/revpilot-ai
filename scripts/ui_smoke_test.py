@@ -49,7 +49,7 @@ def goal_planner_checks() -> int:
             not other_errors
             and bool(verdicts)
             and any("Leads needed" in m.label for m in app.metric)
-            and any(t.label.startswith("📈") for t in app.tabs)
+            and any(t.label == "Weekly targets" for t in app.tabs)
         )
         print(
             f"{'PASS' if ok else 'FAIL'}  goal planner: {key} · "

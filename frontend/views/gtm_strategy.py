@@ -17,7 +17,7 @@ from revpilot.ui.common import (
 
 setup_page(
     "AI GTM Strategy Generator",
-    "🚀",
+    "",
     "Persona, competitor positioning, pricing, channels, marketing plan, outreach templates "
     "and a 30-day roadmap, using your own channel performance data.",
 )
@@ -132,8 +132,8 @@ st.write(s["executive_summary"])
 
 dl = st.columns([1, 1, 4])
 for col, fmt, mime, label in (
-    (dl[0], "md", "text/markdown", "⬇️ Markdown"),
-    (dl[1], "pdf", "application/pdf", "⬇️ PDF"),
+    (dl[0], "md", "text/markdown", "Markdown"),
+    (dl[1], "pdf", "application/pdf", "PDF"),
 ):
     try:
         content = request(

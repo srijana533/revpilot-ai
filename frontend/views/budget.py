@@ -21,7 +21,7 @@ from revpilot.ui.common import (
 
 header(
     "Budget Optimizer & What-if",
-    "🎯",
+    "",
     "Enter a monthly budget and get the best channel split with projected outcomes, test scenarios, "
     "and see where revenue is heading.",
 )
@@ -30,9 +30,7 @@ data_banner(ds)
 cur = ds["currency"]
 has_revenue = ds["key"] in ("olist", "demo")  # X Education has leads but no revenue history
 
-tab_opt, tab_whatif, tab_forecast = st.tabs(
-    ["🎯 Budget optimizer", "🧪 What-if planner", "🔮 Forecast"]
-)
+tab_opt, tab_whatif, tab_forecast = st.tabs(["Budget optimizer", "What-if planner", "Forecast"])
 
 # --- Optimizer ----------------------------------------------------------------------------
 with tab_opt:
@@ -213,9 +211,9 @@ with tab_opt:
         st.markdown("**Assumptions used** " + badge("assumption"))
         st.json(r["based_on"]["assumptions_used"])
     csv = rows.to_csv(index=False).encode()
-    st.download_button("⬇️ Download allocation (CSV)", csv, f"budget_{ds['key']}.csv", "text/csv")
+    st.download_button("Download allocation (CSV)", csv, f"budget_{ds['key']}.csv", "text/csv")
     st.page_link(
         "views/marketing.py",
         label="Build a full marketing plan around this split → AI Marketing Strategy",
-        icon="🚀",
+        icon="",
     )

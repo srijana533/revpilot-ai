@@ -22,7 +22,7 @@ from revpilot.ui.common import (
 
 header(
     "AI Marketing Strategy",
-    "🚀",
+    "",
     "A marketing plan built on your channel data: optimized budget split, channel strategy, messaging, "
     "content, campaigns, conversion and retention ideas, competitor opportunities and a 30/60/90-day plan.",
 )
@@ -37,7 +37,7 @@ except APIError as exc:
     st.stop()
 
 st.markdown(
-    f"<span class='rp-pill rp-data'>📊 From your data</span> numbers and facts are computed by RevPilot · "
+    f"<span class='rp-pill rp-data'>From your data</span> numbers and facts are computed by RevPilot · "
     f"<span class='rp-pill rp-ai'>🤖 AI suggestion</span> ideas are written by "
     f"{'`' + status['model'] + '`' if status['configured'] else 'Gemini'} and cite the facts they rely on · "
     "budgets come from the optimizer, never from the AI.",
@@ -56,7 +56,7 @@ with st.sidebar:
     if not saved:
         st.caption("No plans yet.")
 
-with st.expander("📊 Channel performance this plan will use", expanded=False):
+with st.expander("Channel performance this plan will use", expanded=False):
     econ = cached_get("/api/v1/marketing/performance", (("dataset", ds["key"]),))
     perf = pd.DataFrame(econ["channels"])[
         ["channel", "leads", "conversion_rate", "cac", "ltv_to_cac", "breakeven_cpl"]
@@ -92,7 +92,7 @@ if goal_handoff:
     with st.container(border=True):
         left, right = st.columns([5, 1])
         left.markdown(
-            f"🏁 **Growth goal from the planner:** {gl['target_customers']:,} customers in "
+            f"**Growth goal from the planner:** {gl['target_customers']:,} customers in "
             f"{gl['horizon_weeks']} weeks with {money(gl['total_budget'], currency=gl['currency'])}. "
             f"{goal_handoff['headline']}  \nThe plan will be built around this goal and its weekly "
             f"targets. Monthly budget below: {money(goal_handoff['monthly_budget'], currency=cur)} "
@@ -165,7 +165,7 @@ if generate:
 
 def allocation_section(alloc: dict) -> None:
     st.subheader(
-        f"💰 Optimized budget: {money(alloc['monthly_budget'], currency=cur)}/month · {badge('projection')}"
+        f"Optimized budget: {money(alloc['monthly_budget'], currency=cur)}/month · {badge('projection')}"
     )
     rows = pd.DataFrame(
         [
@@ -209,14 +209,14 @@ def allocation_section(alloc: dict) -> None:
 
 
 def facts_section(facts: list[dict]) -> None:
-    with st.expander(f"📊 The {len(facts)} facts given to the AI (computed by RevPilot)"):
+    with st.expander(f"The {len(facts)} facts given to the AI (computed by RevPilot)"):
         for f in facts:
             st.markdown(f"`{f['id']}` {badge(f['kind'])} {f['text']}")
 
 
 def cite(evidence: list[str]) -> str:
     if evidence:
-        return f"<span class='rp-pill rp-data'>📊 From your data: {', '.join(evidence)}</span>"
+        return f"<span class='rp-pill rp-data'>From your data: {', '.join(evidence)}</span>"
     return "<span class='rp-pill rp-ai'>🤖 AI suggestion</span>"
 
 
@@ -248,7 +248,7 @@ if report:
     if report.get("cached"):
         meta.append("served from cache")
     if report.get("grounded"):
-        meta.append(f"🌐 {len(report['sources'])} web sources for competitors")
+        meta.append(f"{len(report['sources'])} web sources for competitors")
     st.caption(" · ".join(meta))
     for w in report.get("warnings", []):
         st.warning(w)
@@ -263,7 +263,7 @@ if report:
         gs = out["goal"]
         scen = {s["scenario"]: s for s in gs["scenarios"]}
         with st.container(border=True):
-            st.markdown(f"🏁 **Growth goal** · {badge('projection')} · {gs['verdict']['headline']}")
+            st.markdown(f"**Growth goal** · {badge('projection')} · {gs['verdict']['headline']}")
             gc = st.columns(4)
             gcur = gs["currency"]
             gc[0].metric("Leads needed", f"{gs['goal_math']['required_leads']:,.0f}")
@@ -280,17 +280,17 @@ if report:
 
     tabs = st.tabs(
         [
-            "📡 Channels",
-            "💬 Positioning",
-            "✍️ Content",
-            "🎯 Campaigns",
-            "📈 Acquisition · Conversion · Retention",
-            "🥊 Competitors",
-            "🗓️ 30/60/90 plan",
+            "Channels",
+            "Positioning",
+            "Content",
+            "Campaigns",
+            "Acquisition · Conversion · Retention",
+            "Competitors",
+            "30/60/90 plan",
         ]
     )
     with tabs[0]:
-        role_icon = {"scale": "⬆️", "maintain": "➡️", "fix": "🔧", "reduce": "⬇️", "test": "🧪"}
+        role_icon = {"scale": "⬆️", "maintain": "", "fix": "", "reduce": "", "test": ""}
         for c in plan["channel_strategies"]:
             with st.container(border=True):
                 st.markdown(
@@ -342,7 +342,7 @@ if report:
             st.info("No competitor insights.")
         for ci in plan["competitor_insights"]:
             st.markdown(
-                f"**{ci['competitor']}**: {ci['observation']}  \n➡️ _Opportunity:_ {ci['opportunity']}"
+                f"**{ci['competitor']}**: {ci['observation']}  \n_Opportunity:_ {ci['opportunity']}"
             )
         if report.get("sources"):
             st.caption(
@@ -370,7 +370,7 @@ if report:
                 "GET", f"/api/v1/marketing/plans/{report['id']}/export", params={"format": fmt}
             ).content
             col.download_button(
-                f"⬇️ {fmt.upper()}", file, f"marketing-plan-{report['id']}.{fmt}", mime
+                f"{fmt.upper()}", file, f"marketing-plan-{report['id']}.{fmt}", mime
             )
         except APIError as exc:
             col.caption(f"Export failed: {exc}")

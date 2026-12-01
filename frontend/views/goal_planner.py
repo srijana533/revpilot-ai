@@ -24,7 +24,7 @@ from revpilot.ui.common import (
 
 header(
     "Growth Goal Planner",
-    "🏁",
+    "",
     "Enter a budget, a customer target and a deadline. RevPilot checks the goal against real channel "
     "data and returns the leads you need, a channel split, weekly targets, scenarios and a 30/60/90-day "
     "roadmap. Calculated instantly, with no AI call.",
@@ -252,7 +252,7 @@ st.caption(
 )
 legend()
 
-st.markdown("#### 🎯 What the goal requires")
+st.markdown("#### What the goal requires")
 k = st.columns(5)
 conv_kind = "input" if g["conversion_rate_source"] == "input" else "actual"
 metric(
@@ -331,13 +331,13 @@ cycle_src = {"actual": "from data", "input": "your input", "assumption": "not in
     t["sales_cycle_source"]
 ]
 st.caption(
-    f"🗓️ {t['start']} → {t['deadline']} ({t['weeks']} weeks) · sales cycle {t['sales_cycle_days']:.0f} "
+    f"{t['start']} → {t['deadline']} ({t['weeks']} weeks) · sales cycle {t['sales_cycle_days']:.0f} "
     f"days ({cycle_src}) · generate leads in weeks 1-{max(t['lead_generation_weeks'], 1)}"
     + (f", then close for {t['lag_weeks']} week(s)" if t["lag_weeks"] else "")
 )
 
 if r["levers"]:
-    title = "🔧 How to close the gap" if v["status"] == "not_feasible" else "🔧 Levers and headroom"
+    title = "How to close the gap" if v["status"] == "not_feasible" else "Levers and headroom"
     with st.container(border=True):
         st.markdown(f"**{title}**")
         for lever in r["levers"]:
@@ -345,10 +345,10 @@ if r["levers"]:
 
 tabs = st.tabs(
     [
-        "📈 Weekly targets",
-        "📡 Channels & budget",
-        "🎲 Scenarios",
-        "🗓️ 30/60/90 roadmap",
+        "Weekly targets",
+        "Channels & budget",
+        "Scenarios",
+        "30/60/90 roadmap",
         "⚠️ Risks & assumptions",
     ]
 )
@@ -423,7 +423,7 @@ with tabs[0]:
         },
     )
     st.download_button(
-        "⬇️ Weekly targets (CSV)",
+        "Weekly targets (CSV)",
         wk.to_csv(index=False).encode(),
         f"goal_weekly_{r['dataset']}.csv",
         "text/csv",
@@ -434,8 +434,8 @@ with tabs[1]:
     ch = pd.DataFrame(r["channels"])
     role_label = {
         "primary": "⬆️ Primary",
-        "supporting": "➡️ Supporting",
-        "test": "🧪 Test",
+        "supporting": "Supporting",
+        "test": "Test",
         "hold": "⏸️ Hold",
     }
     ch["role"] = ch["role"].map(role_label)
@@ -610,7 +610,7 @@ goal_for_ai = {
 monthly_ds = g["monthly_budget_equivalent"] / (fx["rate"] or 1.0)
 with n1.container(border=True):
     st.markdown(
-        "**🚀 AI marketing plan for this goal**  \nGemini writes positioning, campaigns, content and a "
+        "**AI marketing plan for this goal**  \nGemini writes positioning, campaigns, content and a "
         "30/60/90 plan around these targets, citing the planner's numbers. One AI call; repeated "
         "requests are served from cache."
     )
@@ -625,7 +625,7 @@ with n1.container(border=True):
         st.switch_page("views/marketing.py")
 with n2.container(border=True):
     st.markdown(
-        "**💬 Ask the AI Analyst**  \nThe analyst can run this planner itself, compare it with other "
+        "**Ask the AI Analyst**  \nThe analyst can run this planner itself, compare it with other "
         "data and answer follow-up questions in plain English."
     )
     if st.button("Ask the analyst about this goal"):

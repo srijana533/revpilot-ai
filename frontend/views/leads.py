@@ -21,7 +21,7 @@ from revpilot.ui.common import (
 
 header(
     "Lead Scoring",
-    "📇",
+    "",
     "Which leads will convert, and why. Trained and validated on 9,240 real X Education leads.",
 )
 ds = next((d for d in datasets("leads") if d["key"] == "xeducation"), None)
@@ -70,7 +70,7 @@ st.caption(
     "Last Activity) are excluded: they're filled in after contact and would leak the outcome."
 )
 
-tab_pipe, tab_new, tab_perf = st.tabs(["📋 Open leads", "✏️ Score a lead", "📈 Model performance"])
+tab_pipe, tab_new, tab_perf = st.tabs(["Open leads", "Score a lead", "Model performance"])
 
 with tab_pipe:
     a, b = st.columns([1, 3])

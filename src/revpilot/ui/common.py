@@ -73,7 +73,9 @@ def show_error(error: APIError) -> None:
 
 
 def setup_page(title: str, icon: str, caption: str) -> None:
-    st.set_page_config(page_title=f"{title} · RevPilot AI", page_icon=icon, layout="wide")
+    st.set_page_config(
+        page_title=f"{title} · RevPilot AI", page_icon=icon or ":material/dashboard:", layout="wide"
+    )
     theme.page_header(title, icon, caption)
 
 
@@ -220,9 +222,9 @@ def data_banner(dataset: dict[str, Any]) -> None:
         span = f" · Leads {period['funnel'][0][:7]} to {period['funnel'][1][:7]}"
     if dataset["kind"] == "real":
         source = f"[source]({dataset['source_url']})" if dataset.get("source_url") else ""
-        head = f"📊 **Real data:** {dataset['title']} ({dataset['currency']}){span} · {source} · {dataset['license']}"
+        head = f"**Public benchmark:** {dataset['title']} ({dataset['currency']}){span} · {source} · {dataset['license']}"
     else:
-        head = f"🧪 **Synthetic demo data** ({dataset['currency']}){span}: simulated, not real business results."
+        head = f"**Synthetic demo data** ({dataset['currency']}){span}: simulated, not real business results."
     with st.expander(head, expanded=False):
         st.write(dataset.get("description", ""))
         for note in dataset.get("quality_notes", []):

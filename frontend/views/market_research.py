@@ -7,7 +7,7 @@ from revpilot.ui.common import AI_TIMEOUT, APIError, get, post, request, setup_p
 
 setup_page(
     "AI Market Research",
-    "🔎",
+    "",
     "Competitors, pricing, positioning, target industries and segments, researched live "
     "with Gemini and Google Search.",
 )
@@ -29,7 +29,7 @@ if not status["configured"]:
 def render(report: dict) -> None:
     r = report["output"]
     meta = [f"Model: `{report['model']}`"]
-    meta.append("🌐 Grounded in Google Search" if report["grounded"] else "⚠️ Not web-grounded")
+    meta.append("Grounded in Google Search" if report["grounded"] else "⚠️ Not web-grounded")
     if report.get("cached"):
         meta.append("served from cache")
     if report.get("input_tokens"):
@@ -105,8 +105,8 @@ def render(report: dict) -> None:
 
     d1, d2, _ = st.columns([1, 1, 4])
     for col, fmt, mime, label in (
-        (d1, "md", "text/markdown", "⬇️ Markdown"),
-        (d2, "pdf", "application/pdf", "⬇️ PDF"),
+        (d1, "md", "text/markdown", "Markdown"),
+        (d2, "pdf", "application/pdf", "PDF"),
     ):
         try:
             response = request(

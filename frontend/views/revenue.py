@@ -23,7 +23,7 @@ from revpilot.ui.common import (
 
 header(
     "Revenue & Channels",
-    "📊",
+    "",
     "Revenue trend, account growth and churn, and the unit economics of every acquisition channel.",
 )
 ds = dataset_picker("funnel", key="revenue_ds")
@@ -84,9 +84,7 @@ metric(
     "Value of a conversion (LTV x activation) divided by CAC. 3x+ is the usual target.",
 )
 
-tab_names = ["📈 Trend", "📡 Channels", "🧩 Segments"] + (
-    ["🚚 Operations"] if ds["key"] == "olist" else []
-)
+tab_names = ["Trend", "Channels", "Segments"] + (["Operations"] if ds["key"] == "olist" else [])
 tabs = st.tabs(tab_names)
 tab_trend, tab_channels, tab_segments = tabs[:3]
 
@@ -297,7 +295,7 @@ with tab_channels:
                 "Renegotiate costs or improve their conversion before scaling."
             )
         st.page_link(
-            "views/budget.py", label="Turn this into a budget split → Budget Optimizer", icon="🎯"
+            "views/budget.py", label="Turn this into a budget split → Budget Optimizer", icon=""
         )
 
 # --- Segments ---------------------------------------------------------------------------

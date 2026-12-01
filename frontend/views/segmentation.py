@@ -18,7 +18,7 @@ from revpilot.ui.common import (
 
 setup_page(
     "Customer Segmentation",
-    "👥",
+    "",
     "Upload a customer list (or use the demo data) and get named segments with a "
     "recommended action for each.",
 )
@@ -43,7 +43,7 @@ Headers are case-insensitive. Rows with invalid values are skipped and listed.
     try:
         sample = request("GET", "/api/v1/segmentation/sample.csv").content
         st.download_button(
-            "⬇️ Download sample CSV (demo customers)", sample, "customers_sample.csv", "text/csv"
+            "Download sample CSV (demo customers)", sample, "customers_sample.csv", "text/csv"
         )
     except APIError:
         pass
@@ -109,7 +109,7 @@ for _, s in segments.iterrows():
         c.metric("Avg purchases", money(s["avg_purchases_usd"]))
         d.metric("Avg engagement", f"{s['avg_engagement']:.0f}/100")
         st.caption(
-            f"👉 {s['recommended_action']}  ·  Typical: {s['top_industry']}, {s['top_country']}, "
+            f"{s['recommended_action']}  ·  Typical: {s['top_industry']}, {s['top_country']}, "
             f"{s['median_employees']:.0f} employees"
         )
 
@@ -163,7 +163,7 @@ st.dataframe(
     },
 )
 st.download_button(
-    "⬇️ Download all assignments (CSV)",
+    "Download all assignments (CSV)",
     assignments.to_csv(index=False).encode(),
     "customer_segments.csv",
     "text/csv",

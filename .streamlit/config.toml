@@ -6,11 +6,11 @@
 base = "light"
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap, sans-serif"
 codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap, monospace"
-baseFontSize = 15
+baseFontSize = 16
 baseRadius = "0.7rem"
 buttonRadius = "0.6rem"
 headingFontWeights = [800, 700, 700, 650, 600, 600]
-headingFontSizes = ["2.4rem", "1.85rem", "1.45rem", "1.2rem", "1.05rem", "0.95rem"]
+headingFontSizes = ["2.05rem", "1.85rem", "1.45rem", "1.2rem", "1.05rem", "0.95rem"]
 metricValueFontSize = "1.85rem"
 metricValueFontWeight = 700
 showSidebarBorder = true
@@ -19,15 +19,15 @@ linkUnderline = false
 
 [theme.light]
 primaryColor = "#4f46e5"
-backgroundColor = "#f6f7fb"
+backgroundColor = "#f8fafc"
 secondaryBackgroundColor = "#ffffff"
-textColor = "#0f172a"
+textColor = "#172033"
 linkColor = "#4338ca"
-borderColor = "#e2e6f0"
+borderColor = "#e2e8f0"
 dataframeBorderColor = "#e8ebf3"
 dataframeHeaderBackgroundColor = "#f1f3f9"
 codeBackgroundColor = "#eef0f7"
-greenColor = "#15803d"
+greenColor = "#16a34a"
 redColor = "#dc2626"
 orangeColor = "#d97706"
 blueColor = "#2563eb"
@@ -39,7 +39,7 @@ chartSequentialColors = ["#eef2ff", "#e0e7ff", "#c7d2fe", "#a5b4fc", "#818cf8", 
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#f4f5fa"
 textColor = "#1e293b"
-borderColor = "#e2e6f0"
+borderColor = "#e2e8f0"
 
 [theme.dark]
 primaryColor = "#8b8dff"

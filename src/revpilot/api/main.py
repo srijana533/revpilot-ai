@@ -9,6 +9,8 @@ import time
 import uuid
 
 from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -33,8 +35,14 @@ from revpilot.config import get_settings
 from revpilot.logging_config import configure_logging
 from revpilot.services.analytics import AnalyticsError
 from revpilot.services.assumptions import AssumptionError
+from revpilot.workspaces import accounts, data_api, intelligence_api
+from revpilot.workspaces.imports import ImportError as WorkspaceImportError
 
 logger = logging.getLogger("revpilot.api")
+
+
+def _private_path(path: str) -> bool:
+    return any(f"/api/v1/{family}" in path for family in ("accounts", "workspace"))
 
 
 def create_app() -> FastAPI:
@@ -57,9 +65,18 @@ def create_app() -> FastAPI:
     async def request_log(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
         request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
         started = time.perf_counter()
-        response: Response = await call_next(request)
+        private = _private_path(request.url.path)
+        if private and not settings.company_workspaces_available:
+            response = JSONResponse(
+                status_code=503,
+                content={"detail": "Company workspaces are awaiting deployment configuration."},
+            )
+        else:
+            response = await call_next(request)
         elapsed_ms = (time.perf_counter() - started) * 1000
         response.headers["X-Request-ID"] = request_id
+        if private:
+            response.headers["Cache-Control"] = "no-store"
         if request.url.path != "/health":
             logger.info(
                 "%s %s -> %s in %.0f ms [%s]",
@@ -70,6 +87,17 @@ def create_app() -> FastAPI:
                 request_id,
             )
         return response
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> Response:
+        if not _private_path(request.url.path):
+            return await request_validation_exception_handler(request, exc)
+        details = [{key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": details})
+
+    @app.exception_handler(WorkspaceImportError)
+    async def import_error(_: Request, exc: WorkspaceImportError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
 
     @app.exception_handler(AIError)
     async def ai_error(_: Request, exc: AIError) -> JSONResponse:
@@ -99,6 +127,8 @@ def create_app() -> FastAPI:
         analyst,
     ):
         app.include_router(module.router, prefix="/api/v1")
+    for company_module in (accounts, data_api, intelligence_api):
+        app.include_router(company_module.router, prefix="/api/v1")
     return app
 
 

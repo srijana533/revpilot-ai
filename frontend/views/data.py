@@ -7,7 +7,7 @@ from revpilot.ui.common import APIError, badge, datasets, header, request, show_
 
 header(
     "Datasets & Assumptions",
-    "🗄️",
+    "",
     "Where every number comes from, known data issues, and the assumptions behind CAC, LTV and ROI. "
     "Change an assumption here and every page updates.",
 )
@@ -29,7 +29,7 @@ summary = pd.DataFrame(
 st.dataframe(summary, hide_index=True, width="stretch")
 
 for d in rows:
-    kind = "📊 Real data" if d["kind"] == "real" else "🧪 Synthetic demo"
+    kind = "Real data" if d["kind"] == "real" else "Synthetic demo"
     with st.expander(f"{kind} · {d['title']} ({d['currency']})", expanded=d["key"] == "olist"):
         st.write(d.get("description", ""))
         meta = []
@@ -58,7 +58,7 @@ for d in rows:
             for i, a in enumerate(d["assumptions"]):
                 fmt = "%.2f" if a["unit"] == "ratio" else "%.0f"
                 step = 0.01 if a["unit"] == "ratio" else 1.0 if a["unit"] == "months" else 10.0
-                label = a["label"] + ("" if a["is_default"] else " ✏️")
+                label = a["label"] + ("" if a["is_default"] else " ")
                 unit = d["currency"] if a["unit"] == "currency" else a["unit"]
                 value = cols[i % 3].number_input(
                     f"{label} ({unit})",

@@ -18,6 +18,15 @@ class Settings(BaseSettings):
     public_api_url: str | None = None  # how a browser reaches the API (for doc links)
     cors_origins: str = "http://localhost:8501"
 
+    # The hosted benchmark remains usable until a durable company database is configured.
+    workspaces_enabled: bool | None = None
+
+    @property
+    def company_workspaces_available(self) -> bool:
+        if self.workspaces_enabled is not None:
+            return self.workspaces_enabled
+        return self.app_env != "production"
+
     # Data
     raw_data_dir: Path = Path("data/raw")
     # Download and load the Kaggle datasets on bootstrap; demo data is the fallback.

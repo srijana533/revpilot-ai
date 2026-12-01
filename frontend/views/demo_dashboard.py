@@ -20,7 +20,7 @@ from revpilot.ui.common import (
 
 setup_page(
     "GTM Performance Dashboard",
-    "📊",
+    "",
     "CAC, LTV, conversion, churn, revenue growth and ROI, overall and by acquisition channel.",
 )
 st.info(
@@ -105,7 +105,7 @@ if len(ranked) >= 2:
             f"toward {best['channel']}."
         )
     with st.container(border=True):
-        st.markdown("**💡 Insights**\n" + "\n".join(f"- {i}" for i in insights))
+        st.markdown("**Insights**\n" + "\n".join(f"- {i}" for i in insights))
 
 # --- Trends -------------------------------------------------------------------
 monthly = pd.DataFrame(data["monthly"])
@@ -236,7 +236,7 @@ with st.expander("Metric definitions"):
 """
     )
 st.download_button(
-    "⬇️ Download monthly data (CSV)",
+    "Download monthly data (CSV)",
     monthly.to_csv(index=False).encode(),
     "gtm_monthly.csv",
     "text/csv",

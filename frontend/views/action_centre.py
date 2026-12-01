@@ -7,7 +7,7 @@ from revpilot.ui.common import APIError, badge, cached_get, header, metric, mone
 
 header(
     "Action Centre",
-    "⚡",
+    "",
     "Ranked actions from every model: which leads to call, which customers to save and how, and where "
     "the budget should go.",
 )
@@ -61,13 +61,11 @@ if leads:
         f"Expected about {s['expected_enrolments_from_calls']:.0f} enrolments",
     )
 
-tab_names = (
-    (["🛟 Save customers"] if churn else []) + (["📞 Call leads"] if leads else []) + ["🎯 Budget"]
-)
+tab_names = (["Save customers"] if churn else []) + (["Call leads"] if leads else []) + ["Budget"]
 tabs = dict(zip(tab_names, st.tabs(tab_names), strict=True))
 
 if churn:
-    with tabs["🛟 Save customers"]:
+    with tabs["Save customers"]:
         st.caption(
             f"Telco customers · {badge('model')} churn probability (out-of-fold) · "
             f"{badge('estimate')} net value = {churn['value_basis']}"
@@ -131,13 +129,13 @@ if churn:
             },
         )
         st.download_button(
-            "⬇️ Save list (CSV)", rows.to_csv(index=False).encode(), "retention_list.csv", "text/csv"
+            "Save list (CSV)", rows.to_csv(index=False).encode(), "retention_list.csv", "text/csv"
         )
         for note in churn["notes"]:
             st.caption(f"ℹ️ {note}")
 
 if leads:
-    with tabs["📞 Call leads"]:
+    with tabs["Call leads"]:
         st.caption(
             f"X Education leads not yet enrolled · {badge('model')} enrolment probability (out-of-fold)"
         )
@@ -171,12 +169,12 @@ if leads:
             },
         )
         st.download_button(
-            "⬇️ Call list (CSV)", rows.to_csv(index=False).encode(), "call_list.csv", "text/csv"
+            "Call list (CSV)", rows.to_csv(index=False).encode(), "call_list.csv", "text/csv"
         )
         for note in leads["notes"]:
             st.caption(f"ℹ️ {note}")
 
-with tabs["🎯 Budget"]:
+with tabs["Budget"]:
     try:
         econ = cached_get("/api/v1/marketing/performance", (("dataset", "olist"),))
         ch = pd.DataFrame(econ["channels"])
@@ -192,10 +190,10 @@ with tabs["🎯 Budget"]:
             )
         for _, r in worst.iterrows():
             st.markdown(
-                f"- ⬇️ **{r['channel']}**: LTV:CAC {r['ltv_to_cac']:.2f}x; breaks even below "
+                f"- **{r['channel']}**: LTV:CAC {r['ltv_to_cac']:.2f}x; breaks even below "
                 f"{money(r['breakeven_cpl'], currency='BRL')} per lead"
             )
     except APIError:
         st.caption("Load the Olist dataset to see channel actions.")
-    st.page_link("views/budget.py", label="Optimise the budget split", icon="🎯")
-    st.page_link("views/marketing.py", label="Generate a marketing plan", icon="🚀")
+    st.page_link("views/budget.py", label="Optimise the budget split", icon="")
+    st.page_link("views/marketing.py", label="Generate a marketing plan", icon="")

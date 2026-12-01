@@ -3,7 +3,7 @@
 import logging
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from pathlib import Path
 
 from fastapi import Depends, HTTPException, Request, status
@@ -101,13 +101,17 @@ class RateLimiter:
 
     def __init__(self, window_seconds: int = 3600) -> None:
         self.window = window_seconds
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._hits: OrderedDict[str, deque[float]] = OrderedDict()
         self._lock = threading.Lock()
 
     def check(self, key: str, limit: int) -> None:
         now = time.monotonic()
         with self._lock:
-            hits = self._hits[key]
+            while self._hits and now - next(iter(self._hits.values()))[-1] > self.window:
+                self._hits.popitem(last=False)
+            if key not in self._hits and len(self._hits) >= 10_000:
+                raise HTTPException(429, "Rate limit capacity reached. Try again later.")
+            hits = self._hits.setdefault(key, deque())
             while hits and now - hits[0] > self.window:
                 hits.popleft()
             if len(hits) >= limit:
@@ -118,6 +122,7 @@ class RateLimiter:
                     headers={"Retry-After": str(retry_after)},
                 )
             hits.append(now)
+            self._hits.move_to_end(key)
 
     def reset(self) -> None:
         with self._lock:

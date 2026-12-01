@@ -21,7 +21,7 @@ from revpilot.ui.common import (
 
 header(
     "Churn & Retention",
-    "🛟",
+    "",
     "Who is likely to leave, why, how much revenue is at stake, and the retention play most likely to work "
     "for each customer.",
 )
@@ -75,11 +75,11 @@ metric(
 
 tab_drivers, tab_list, tab_plays, tab_sim, tab_model = st.tabs(
     [
-        "🔍 Why customers leave",
-        "📋 At-risk customers",
-        "🛟 Retention plays",
-        "🧪 Try a customer",
-        "📈 Model",
+        "Why customers leave",
+        "At-risk customers",
+        "Retention plays",
+        "Try a customer",
+        "Model",
     ]
 )
 
@@ -148,7 +148,7 @@ with tab_list:
         },
     )
     st.download_button(
-        "⬇️ Download (CSV)", rows.to_csv(index=False).encode(), "churn_risk.csv", "text/csv"
+        "Download (CSV)", rows.to_csv(index=False).encode(), "churn_risk.csv", "text/csv"
     )
     st.caption(
         "Scores are out-of-fold: no customer was scored by a model trained on their own outcome. "

@@ -30,15 +30,15 @@ PALETTES: dict[Mode, dict[str, str]] = {
         "accent": "#06b6d4",
         "good": "#16a34a",
         "bad": "#dc2626",
-        "warn": "#f59e0b",
+        "warn": "#d97706",
         "muted": "#94a3b8",
         "neutral": "#cbd5e1",
-        "ink": "#0f172a",
-        "bg": "#f6f7fb",
+        "ink": "#172033",
+        "bg": "#f8fafc",
         "surface": "#ffffff",
         "surface_alt": "#f8f9fd",
-        "border": "#e2e6f0",
-        "text": "#0f172a",
+        "border": "#e2e8f0",
+        "text": "#172033",
         "subtext": "#64748b",
         "shadow": "0 1px 2px rgba(15,23,42,0.04), 0 6px 20px rgba(15,23,42,0.06)",
         "shadow_hover": "0 2px 4px rgba(15,23,42,0.06), 0 12px 28px rgba(79,70,229,0.14)",
@@ -48,8 +48,8 @@ PALETTES: dict[Mode, dict[str, str]] = {
         "pill_ai_fg": "#3730a3",
         "pill_warn_bg": "#fff4e0",
         "pill_warn_fg": "#8a5300",
-        "hero": "linear-gradient(135deg, #4338ca 0%, #6d28d9 55%, #0891b2 120%)",
-        "button": "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+        "hero": "#4f46e5",
+        "button": "#4f46e5",
     },
     "dark": {
         "brand": "#8b8dff",
@@ -78,8 +78,8 @@ PALETTES: dict[Mode, dict[str, str]] = {
         "pill_ai_fg": "#c7d2fe",
         "pill_warn_bg": "rgba(251,191,36,0.15)",
         "pill_warn_fg": "#fcd34d",
-        "hero": "linear-gradient(135deg, #312e81 0%, #5b21b6 55%, #155e75 120%)",
-        "button": "linear-gradient(135deg, #5b5bf0 0%, #7c3aed 100%)",
+        "hero": "#25244c",
+        "button": "#5b5bf0",
     },
 }
 
@@ -111,7 +111,7 @@ C = _Colors()
 _CSS = """
 <style>
 /* Layout */
-[data-testid="stMainBlockContainer"] { padding-top: 3.4rem; padding-bottom: 4rem; max-width: 1320px; }
+[data-testid="stMainBlockContainer"] { padding-top: 3rem; padding-bottom: 4rem; max-width: 1320px; }
 [data-testid="stHeader"] { background: transparent; }
 [data-testid="stAppDeployButton"] { display: none; }
 h1, h2, h3, h4 { letter-spacing: -0.02em; }
@@ -123,20 +123,17 @@ hr { border-color: {border} !important; opacity: 1; }
   flex: none; width: 3.1rem; height: 3.1rem; border-radius: 0.9rem; display: grid; place-items: center;
   font-size: 1.55rem; background: {hero}; box-shadow: 0 8px 22px rgba(79,70,229,0.28);
 }
-.rp-head h1 { font-size: 1.95rem; line-height: 1.15; margin: 0; padding: 0; font-weight: 800; }
+.rp-head h1 { font-size: clamp(1.5rem, 3vw, 1.85rem); line-height: 1.15; margin: 0; padding: 0; font-weight: 800; }
 .rp-head p { margin: 0.3rem 0 0 0; color: {subtext}; font-size: 0.95rem; line-height: 1.45; max-width: 980px; }
 .rp-eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: {brand}; }
 
 /* Hero (home) */
 .rp-hero {
-  position: relative; overflow: hidden; border-radius: 1.4rem; padding: 2.2rem 2.4rem; margin-bottom: 1.4rem;
-  background: {hero}; color: #fff; box-shadow: 0 18px 40px rgba(67,56,202,0.25);
+  position: relative; overflow: hidden; border-radius: 0.875rem; padding: 1.8rem 2rem; margin-bottom: 1.4rem;
+  background: {hero}; color: #fff; box-shadow: {shadow};
 }
-.rp-hero::after {
-  content: ""; position: absolute; right: -80px; top: -80px; width: 320px; height: 320px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,255,255,0.22), rgba(255,255,255,0) 70%);
-}
-.rp-hero h1 { color: #fff; font-size: 2.35rem; line-height: 1.12; margin: 0.6rem 0 0.5rem 0; font-weight: 800; max-width: 820px; }
+
+.rp-hero h1 { color: #fff; font-size: clamp(1.65rem, 3.5vw, 2.15rem); line-height: 1.12; margin: 0.6rem 0 0.5rem 0; font-weight: 800; max-width: 820px; }
 .rp-hero p { color: rgba(255,255,255,0.86); font-size: 1.02rem; margin: 0; max-width: 820px; }
 .rp-hero-tag {
   display: inline-block; padding: 0.28rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
@@ -153,7 +150,7 @@ hr { border-color: {border} !important; opacity: 1; }
 
 /* Metric cards */
 [data-testid="stMetric"] {
-  background: {surface}; border: 1px solid {border}; border-radius: 1rem; padding: 0.95rem 1.1rem;
+  background: {surface}; border: 1px solid {border}; border-radius: 0.875rem; padding: 0.95rem 1.1rem;
   box-shadow: {shadow}; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
 [data-testid="stMetric"]:hover { transform: translateY(-2px); box-shadow: {shadow_hover}; border-color: {brand_fill}; }
@@ -161,7 +158,7 @@ hr { border-color: {border} !important; opacity: 1; }
 [data-testid="stMetricLabel"] .stMarkdownEllipsis, [data-testid="stMetricLabel"] .stMarkdownEllipsis p {
   white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.3;
 }
-.rp-boxed { background: {surface}; box-shadow: {shadow}; border-color: {border} !important; border-radius: 1rem !important; }
+.rp-boxed { background: {surface}; box-shadow: {shadow}; border-color: {border} !important; border-radius: 0.875rem !important; }
 [data-testid="stMetricValue"] { letter-spacing: -0.02em; font-size: clamp(1.3rem, 1.75vw, 1.85rem) !important; }
 [data-testid="stMetricValue"] > div { overflow: visible !important; text-overflow: clip !important; }
 [data-testid="stMetricDelta"] { background: {brand_tint} !important; color: {subtext} !important; border-radius: 999px; padding: 0.05rem 0.55rem; }
@@ -173,12 +170,12 @@ hr { border-color: {border} !important; opacity: 1; }
 }
 [data-testid="stExpander"] summary:hover { color: {brand}; }
 [data-testid="stForm"] {
-  border-radius: 1.1rem; border-color: {border}; background: {surface}; box-shadow: {shadow}; padding: 1.2rem 1.3rem;
+  border-radius: 0.875rem; border-color: {border}; background: {surface}; box-shadow: {shadow}; padding: 1.2rem 1.3rem;
 }
 [data-testid="stAlert"] > div { border-radius: 0.9rem; }
 [data-testid="stDataFrame"], [data-testid="stTable"] { border-radius: 0.9rem; overflow: hidden; }
 [data-testid="stPlotlyChart"] {
-  background: {surface}; border: 1px solid {border}; border-radius: 1rem; padding: 0.4rem 0.5rem; box-shadow: {shadow};
+  background: {surface}; border: 1px solid {border}; border-radius: 0.875rem; padding: 0.4rem 0.5rem; box-shadow: {shadow};
 }
 [data-testid="stPlotlyChart"] .main-svg { background: transparent !important; }
 
@@ -197,7 +194,7 @@ hr { border-color: {border} !important; opacity: 1; }
 /* Buttons */
 [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {
   background: {button}; border: none; color: #fff;
-  box-shadow: 0 6px 16px rgba(79,70,229,0.28); transition: transform .12s ease, filter .12s ease;
+  box-shadow: 0 2px 6px rgba(79,70,229,0.18); transition: transform .12s ease, filter .12s ease;
 }
 [data-testid="stBaseButton-primary"]:hover, [data-testid="stBaseButton-primaryFormSubmit"]:hover {
   filter: brightness(1.08); transform: translateY(-1px); color: #fff;
@@ -216,11 +213,11 @@ hr { border-color: {border} !important; opacity: 1; }
 
 /* Cards and pills used by pages */
 .rp-card {
-  border: 1px solid {border}; border-radius: 1rem; padding: 1rem 1.1rem; background: {surface};
+  border: 1px solid {border}; border-radius: 0.875rem; padding: 1rem 1.1rem; background: {surface};
   box-shadow: {shadow}; margin-bottom: 0.6rem;
 }
 .rp-feature {
-  border: 1px solid {border}; border-radius: 1.1rem; padding: 1.05rem 1.15rem 0.6rem 1.15rem; background: {surface};
+  border: 1px solid {border}; border-radius: 0.875rem; padding: 1.05rem 1.15rem 0.6rem 1.15rem; background: {surface};
   box-shadow: {shadow}; height: 100%; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
 .rp-feature:hover { transform: translateY(-2px); box-shadow: {shadow_hover}; border-color: {brand_fill}; }
@@ -229,7 +226,7 @@ hr { border-color: {border} !important; opacity: 1; }
   background: {brand_tint}; margin-bottom: 0.6rem;
 }
 .rp-feature h4 { margin: 0 0 0.25rem 0; padding: 0; font-size: 1.02rem; font-weight: 700; }
-.rp-feature p { margin: 0; color: {subtext}; font-size: 0.88rem; line-height: 1.45; min-height: 4.35em; }
+.rp-feature p { margin: 0; color: {subtext}; font-size: 0.88rem; line-height: 1.45; }
 .rp-spotlight {
   border-radius: 1.2rem; padding: 1.3rem 1.5rem; margin: 0.4rem 0 1rem 0; background: {surface};
   border: 1px solid {brand_fill}; box-shadow: {shadow_hover}; position: relative; overflow: hidden;
@@ -248,6 +245,19 @@ hr { border-color: {border} !important; opacity: 1; }
   font-size: 0.76rem; border: 1px solid {border}; background: {surface}; color: {subtext};
 }
 .rp-chip b { color: {text}; font-weight: 600; }
+
+@media (max-width: 768px) {
+  [data-testid="stMainBlockContainer"] { padding: 3rem 1rem 2rem; }
+  .rp-hero { padding: 1.25rem; }
+  .rp-hero-stats { gap: 1rem 1.5rem; }
+  .rp-section { align-items: start; flex-direction: column; gap: 0.2rem; }
+  [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { min-width: min(100%, 15rem); }
+  [data-testid="stMetric"] { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="stMetric"], .rp-feature, [data-testid="stBaseButton-primary"] { transition: none; }
+}
 </style>
 """
 
@@ -297,7 +307,7 @@ def apply() -> None:
 def page_header(title: str, icon: str, caption: str, eyebrow: str | None = None) -> None:
     eyebrow_html = f"<div class='rp-eyebrow'>{html.escape(eyebrow)}</div>" if eyebrow else ""
     st.markdown(
-        f"<div class='rp-head'><div class='rp-head-icon'>{icon}</div><div>{eyebrow_html}"
+        f"<div class='rp-head'><div>{eyebrow_html}"
         f"<h1>{html.escape(title)}</h1><p>{html.escape(caption)}</p></div></div>",
         unsafe_allow_html=True,
     )
@@ -313,15 +323,14 @@ def section(title: str, note: str = "") -> None:
 
 def feature_card(icon: str, title: str, text: str) -> None:
     st.markdown(
-        f"<div class='rp-feature'><div class='rp-ico'>{icon}</div><h4>{html.escape(title)}</h4>"
-        f"<p>{html.escape(text)}</p></div>",
+        f"<div class='rp-feature'><h4>{html.escape(title)}</h4><p>{html.escape(text)}</p></div>",
         unsafe_allow_html=True,
     )
 
 
 # --- Appearance switcher --------------------------------------------------------------------
 
-_CHOICES = {"light": "☀️ Light", "dark": "🌙 Dark", "system": "🖥️ Auto"}
+_CHOICES = {"light": "Light", "dark": "Dark", "system": "Auto"}
 _STORED = {"light": "Light", "dark": "Dark", "system": None}
 
 _SCRIPT = """

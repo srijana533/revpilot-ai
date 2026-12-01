@@ -9,7 +9,7 @@ from revpilot.ui.common import APIError, C, get, pct, post, require_data, setup_
 
 setup_page(
     "Lead Scoring",
-    "🎯",
+    "",
     "Every lead gets a 0-100 score (its percentile among past leads), a conversion "
     "probability, a grade and the reasons behind it.",
 )
@@ -80,7 +80,7 @@ def show_lead(lead: dict) -> None:
 
 
 pipeline_tab, single_tab, batch_tab, model_tab = st.tabs(
-    ["📋 Open pipeline", "✏️ Score a lead", "📁 Batch score CSV", "📈 Model performance"]
+    ["Open pipeline", "Score a lead", "Batch score CSV", "Model performance"]
 )
 
 with pipeline_tab:
@@ -151,7 +151,7 @@ with pipeline_tab:
         st.markdown(f"#### {chosen['company_name']}")
         show_lead(chosen)
         st.download_button(
-            "⬇️ Download scored pipeline (CSV)",
+            "Download scored pipeline (CSV)",
             table.drop(columns=["reasons"]).to_csv(index=False).encode(),
             "scored_pipeline.csv",
             "text/csv",
@@ -210,7 +210,7 @@ with batch_tab:
         ]
     )
     st.download_button(
-        "⬇️ Download CSV template", template.to_csv(index=False).encode(), "leads_template.csv"
+        "Download CSV template", template.to_csv(index=False).encode(), "leads_template.csv"
     )
     st.caption(
         f"Allowed channels: {', '.join(CHANNELS)}. Regions: {', '.join(REGIONS)}. Up to 5,000 rows."
@@ -251,7 +251,7 @@ with batch_tab:
         ).sort_values("score", ascending=False)
         st.dataframe(out, hide_index=True, width="stretch")
         st.download_button(
-            "⬇️ Download scores", out.to_csv(index=False).encode(), "lead_scores.csv", "text/csv"
+            "Download scores", out.to_csv(index=False).encode(), "lead_scores.csv", "text/csv"
         )
 
 with model_tab:
@@ -310,7 +310,7 @@ with model_tab:
         if m["roc_auc"] >= m["benchmark_roc_auc"]
         else "Logistic regression is used for explainability; the benchmark shows the accuracy trade-off."
     )
-    if st.button("🔄 Retrain on latest data"):
+    if st.button("Retrain on latest data"):
         with st.spinner("Retraining..."):
             try:
                 post("/api/v1/leads/model/retrain", timeout=180)

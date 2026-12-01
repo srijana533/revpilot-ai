@@ -13,7 +13,7 @@ import sys
 from ui_screenshots import PORT, WIDTH, Page, launch  # type: ignore[import-not-found]
 
 BG = "getComputedStyle(document.querySelector('[data-testid=stApp]')).backgroundColor"
-DARK_BG, LIGHT_BG = "rgb(11, 16, 32)", "rgb(246, 247, 251)"
+DARK_BG, LIGHT_BG = "rgb(11, 16, 32)", "rgb(248, 250, 252)"
 
 
 async def click_choice(page: Page, label: str) -> None:

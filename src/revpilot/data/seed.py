@@ -2,7 +2,7 @@
 
 Usage:
     revpilot-seed                  # seed an empty database with 5,000 leads
-    revpilot-seed --reset          # wipe existing rows first
+    revpilot-seed --reset          # replace existing demo rows only
     revpilot-seed --csv-dir data/generated --leads 10000 --seed 7
 """
 
@@ -16,7 +16,17 @@ from sqlalchemy import Engine, delete, func, select, text
 from revpilot.config import get_settings
 from revpilot.data.synthetic import generate
 from revpilot.data.tables import FunnelTables
-from revpilot.db.models import Base, Company
+from revpilot.db.models import (
+    Base,
+    Company,
+    DatasetRecord,
+    EntityScore,
+    GTMAccountMonth,
+    GTMLead,
+    GTMMonthly,
+    GTMSegmentMonthly,
+    GTMSpend,
+)
 from revpilot.db.session import get_engine
 from revpilot.logging_config import configure_logging
 
@@ -32,9 +42,20 @@ def seed_database(engine: Engine, dataset: FunnelTables, reset: bool = False) ->
                 f"Database already has {existing} companies. Re-run with --reset to replace them."
             )
         if reset:
-            # Children before parents to respect foreign keys.
+            # Only demo rows belong to this command, even in a shared database.
             for table in reversed(Base.metadata.sorted_tables):
-                conn.execute(delete(table))
+                if table.name in tables:
+                    conn.execute(delete(table))
+            for model in (
+                GTMLead,
+                GTMAccountMonth,
+                GTMMonthly,
+                GTMSegmentMonthly,
+                GTMSpend,
+                EntityScore,
+            ):
+                conn.execute(delete(model).where(model.dataset == "demo"))
+            conn.execute(delete(DatasetRecord).where(DatasetRecord.key == "demo"))
 
         for name, frame in tables.items():
             frame.to_sql(
@@ -71,7 +92,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--months", type=int, default=24, help="length of history in months")
     parser.add_argument("--end-date", type=date.fromisoformat, default=date(2025, 12, 31))
     parser.add_argument("--seed", type=int, default=42, help="random seed for reproducibility")
-    parser.add_argument("--reset", action="store_true", help="delete existing rows before seeding")
+    parser.add_argument("--reset", action="store_true", help="replace existing demo rows")
     parser.add_argument("--csv-dir", type=Path, help="also export the tables as CSV here")
     parser.add_argument("--no-db", action="store_true", help="skip the database (CSV export only)")
     args = parser.parse_args(argv)
