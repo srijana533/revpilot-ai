@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+from sklearn import config_context
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
@@ -260,7 +261,9 @@ def segment_customers(
     fits: dict[int, tuple[KMeans, float]] = {}
     for c in candidates:
         model = KMeans(n_clusters=c, n_init=10, random_state=seed).fit(X)
-        score = float(silhouette_score(X[sample_idx], model.labels_[sample_idx]))
+        # Chunk pairwise distances so the sample cannot allocate a 190 MiB matrix.
+        with config_context(working_memory=16):
+            score = float(silhouette_score(X[sample_idx], model.labels_[sample_idx]))
         fits[c] = (model, score)
     best_k = max(fits, key=lambda c: fits[c][1])
     model, best_score = fits[best_k]

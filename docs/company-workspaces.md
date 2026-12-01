@@ -43,11 +43,11 @@ The external connector catalog defines expected capabilities for HubSpot, Stripe
 
 ## Production rollout
 
-The migrations are additive. Both revisions can be applied to a populated benchmark database. Rolling back application code can leave the additive tables in place. Downgrading the workspace migrations deletes private records, so a database downgrade is suitable for disposable QA databases only.
+The migrations are additive and can be applied to a populated benchmark database. Keep both revision files in any rollback image because hosted startup runs `alembic upgrade head` and must recognize the database's current revision. Downgrading the workspace migrations deletes private records, so a database downgrade is suitable for disposable QA databases only.
 
 `APP_ENV=production` defaults to keeping company accounts and private API routes disabled. Existing public routes continue to work. Set `WORKSPACES_ENABLED=true` on the API and frontend after configuring a durable PostgreSQL database with backups, verifying HTTPS, and running the migrations. The existing Render service passes environment variables to both processes. Keep the original `DATABASE_URL` variable name. The current deployment's free database has a scheduled expiration and is unsuitable for retaining company data.
 
-Existing uploads use the benchmark service's original endpoints and schemas. Company settings do not change the demo. Build and smoke-test against a separate database before merging changes into the branch Render watches.
+Existing uploads use the benchmark service's original endpoints and schemas. Company settings do not change the demo. Build and smoke-test against a separate database before merging changes into the branch Render watches. On a fresh hosted instance, the API becomes healthy before it trains missing benchmark models. Wait for the demo lead, X Education lead, and Telco churn model endpoints to return HTTP 200 before running the full post-deploy smoke suite.
 
 ## QA commands
 
