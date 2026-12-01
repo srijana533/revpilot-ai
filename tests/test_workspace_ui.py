@@ -8,9 +8,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
-from tests.test_workspaces import REVENUE, company, signup, upload
 
 from revpilot.ui import common, workspace_session
+from tests.test_workspaces import REVENUE, company, signup, upload
 
 ENTRY = Path(__file__).resolve().parents[1] / "frontend" / "Home.py"
 

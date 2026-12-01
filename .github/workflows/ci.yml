@@ -22,7 +22,7 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
-      - run: pytest --cov=revpilot --cov-report=term-missing --cov-fail-under=80
+      - run: python -m pytest --cov=revpilot --cov-report=term-missing --cov-fail-under=80
 
   integration:
     name: End-to-end on real Postgres
